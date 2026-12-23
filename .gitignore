@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+*.vsix
+.gradle/
+.idea/
+.DS_Store
+*.log
+
+# Local state and secrets: never commit
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+daemon.json
+/tmp/
