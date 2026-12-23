@@ -477,7 +477,7 @@ erDiagram
 
 **Migrations.** Numbered SQL files, forward only, each in a transaction, with stored checksums. An existing database is copied to `backups/` before migrating. A changed checksum or a newer schema refuses to start.
 
-**Retention.** `reviewloop cleanup` lists what it would remove and needs confirmation. Defaults: artifacts of finished jobs 30 days, events 180 days, audit log kept. Worktrees are never removed automatically.
+**Retention.** `reviewloop cleanup` lists what it would remove and needs confirmation. Defaults: artifacts of finished jobs 30 days, events 180 days, audit log kept. The newest event of each job always stays, because `job_seq` continues from it. Worktrees are never removed automatically.
 
 ## 8. Contracts
 

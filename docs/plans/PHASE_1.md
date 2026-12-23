@@ -298,6 +298,7 @@ Files are `migrations/NNNN_name.sql`, contiguous from 1, with SHA-256 checksums.
 | Epoch never restarts | Release expires the row and does not delete it |
 | One active attempt per job | Partial unique index |
 | Notification sent once per subject | `outbox.enqueue` ignores an existing dedupe key and reports that it did |
+| A job runs under the configuration it was started with | `job_configs` stores the hashed text; `put` and `get` both check the hash |
 | Stored JSON is valid | Parsed with its schema on read; failure is `ROW_INVALID`, never a cast |
 
 Error codes: `SCHEMA_TOO_NEW`, `MIGRATION_CHANGED`, `MIGRATION_FAILED`, `PRAGMA_REJECTED`, `VERSION_CONFLICT`, `LEASE_LOST`, `NOT_FOUND`, `NOT_IN_TRANSACTION`, `ROW_INVALID`, `ARTIFACT_MISSING`, `ARTIFACT_CORRUPT`.

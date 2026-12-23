@@ -20,6 +20,7 @@ No provider integration has been run.
 | 2026-12-23 | 1.4 Config: precedence, profiles, directories, frozen and hashed result | `b067a73` |
 | 2026-12-23 | 1.4 Config: `.reviewloop.yaml` tightens or proposes, checked by a property test | `e2e1d6f` |
 | 2026-12-23 | 1.5 Storage: schema `0001`, migrations with backup and checksums, private files | `09c32fa` |
+| 2026-12-23 | 1.5 Storage: artifact store, verified on read, safe against crashes | `503ae95` |
 
 ## User decisions
 
