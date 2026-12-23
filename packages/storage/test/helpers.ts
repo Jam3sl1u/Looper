@@ -1,5 +1,15 @@
 import { statSync } from 'node:fs';
-import { StorageError, type StorageErrorCode } from '../src/index.js';
+import { onTestFinished } from 'vitest';
+import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
+import { openStorage, type Storage, StorageError, type StorageErrorCode } from '../src/index.js';
+
+export function openTestStorage(dataDir = makeTmpDir()): Storage {
+  const storage = openStorage({ dataDir, now: () => 1 });
+  onTestFinished(() => {
+    storage.close();
+  });
+  return storage;
+}
 
 export function codeOf(run: () => unknown): StorageErrorCode | 'no error' {
   try {

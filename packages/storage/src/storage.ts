@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { type ArtifactStore, createArtifactStore } from './artifacts.js';
 import { enforceForeignKeys, openDatabase, runTx } from './db.js';
 import { ensurePrivateDir } from './files.js';
 import { migrate } from './migrate.js';
@@ -15,6 +16,7 @@ export interface Storage {
    * savepoints. `fn` must be synchronous.
    */
   tx<T>(fn: () => T): T;
+  readonly artifacts: ArtifactStore;
   close(): void;
 }
 
@@ -24,14 +26,15 @@ export function openStorage({ dataDir, now }: StorageOptions): Storage {
   try {
     migrate(db, { backupDir: join(dataDir, 'backups'), now });
     enforceForeignKeys(db);
+    return {
+      tx: (fn) => runTx(db, fn),
+      artifacts: createArtifactStore(db, join(dataDir, 'artifacts')),
+      close: () => {
+        db.close();
+      },
+    };
   } catch (error) {
     db.close();
     throw error;
   }
-  return {
-    tx: (fn) => runTx(db, fn),
-    close: () => {
-      db.close();
-    },
-  };
 }

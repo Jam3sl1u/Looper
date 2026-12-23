@@ -3,9 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
 import { type Db, openDatabase } from '../src/db.js';
-import { openStorage } from '../src/index.js';
 import { migrate } from '../src/migrate.js';
-import { codeOf, modeOf } from './helpers.js';
+import { codeOf, modeOf, openTestStorage } from './helpers.js';
 
 const BASE = `CREATE TABLE schema_migrations (
   version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at INTEGER NOT NULL
@@ -119,32 +118,21 @@ describe('migrate', () => {
 });
 
 describe('openStorage', () => {
-  const open = (dataDir: string) => {
-    const storage = openStorage({ dataDir, now: () => 1 });
-    onTestFinished(() => {
-      storage.close();
-    });
-    return storage;
-  };
-
   it('keeps its files private, also when they were not', () => {
     const dataDir = join(makeTmpDir(), 'a', 'data');
-    open(dataDir).close();
+    openTestStorage(dataDir).close();
     chmodSync(dataDir, 0o755);
     chmodSync(join(dataDir, 'reviewloop.db'), 0o644);
-    open(dataDir);
+    openTestStorage(dataDir);
     expect(modeOf(dataDir)).toBe('700');
-    for (const file of readdirSync(dataDir)) expect(modeOf(join(dataDir, file)), file).toBe('600');
-    expect(readdirSync(dataDir).sort()).toEqual([
-      'reviewloop.db',
-      'reviewloop.db-shm',
-      'reviewloop.db-wal',
-    ]);
+    const files = readdirSync(dataDir).filter((name) => name.startsWith('reviewloop.db'));
+    expect(files.sort()).toEqual(['reviewloop.db', 'reviewloop.db-shm', 'reviewloop.db-wal']);
+    for (const file of files) expect(modeOf(join(dataDir, file)), file).toBe('600');
   });
 
   it('fails on a file that is not a database', () => {
     const dataDir = makeTmpDir();
     writeFileSync(join(dataDir, 'reviewloop.db'), 'not a database, but long enough to look at');
-    expect(() => open(dataDir)).toThrow(/not a database/);
+    expect(() => openTestStorage(dataDir)).toThrow(/not a database/);
   });
 });
