@@ -1,0 +1,31 @@
+{
+  "name": "reviewloop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local engine that reviews a Git branch, fixes what it finds and repeats until it is ready",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "boundaries": "depcruise tests --config .dependency-cruiser.cjs",
+    "test": "vitest run",
+    "check": "pnpm format:check && pnpm lint && pnpm build && pnpm boundaries && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

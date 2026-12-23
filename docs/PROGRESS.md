@@ -1,15 +1,15 @@
 # Progress
 
-**Current phase:** 1, foundations. Plan written, building not started.
+**Current phase:** 1, foundations, in progress on `claude/phase-1-foundations`.
 
-No application code exists. No provider integration has been run.
+No provider integration has been run.
 
 ## Completed
 
 | Date | Milestone | Commit |
 |---|---|---|
 | 2026-12-23 | Phase 0: research, design, threat model, plan | `6d6be2c` ([pull request 1](https://github.com/Jam3sl1u/Looper/pull/1)) |
-| 2026-12-23 | Phase 1 technical plan | the commit that adds this row |
+| 2026-12-23 | Phase 1 technical plan | `d72c871` |
 
 ## User decisions
 
