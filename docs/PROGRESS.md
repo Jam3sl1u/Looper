@@ -18,6 +18,7 @@ No provider integration has been run.
 | 2026-12-23 | 1.6 Test support: temporary directories and repositories, clock, IDs | `6ea2e43` |
 | 2026-12-23 | 1.4 Config: schemas per source, defaults, three profiles, value-free errors | `b0d69ce` |
 | 2026-12-23 | 1.4 Config: precedence, profiles, directories, frozen and hashed result | `b067a73` |
+| 2026-12-23 | 1.4 Config: `.reviewloop.yaml` tightens or proposes, checked by a property test | `e2e1d6f` |
 
 ## User decisions
 

@@ -6,5 +6,9 @@
     "tsBuildInfoFile": "node_modules/.cache/tests.tsbuildinfo"
   },
   "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts"],
-  "references": [{ "path": "packages/contracts" }, { "path": "packages/config" }]
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/config" },
+    { "path": "packages/storage" }
+  ]
 }
