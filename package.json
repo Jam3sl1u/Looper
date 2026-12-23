@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
-    "boundaries": "depcruise tests --config .dependency-cruiser.cjs",
+    "boundaries": "depcruise packages tests --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "check": "pnpm format:check && pnpm lint && pnpm build && pnpm boundaries && pnpm test"
   },
