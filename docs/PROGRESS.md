@@ -22,6 +22,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-23 | 1.5 Storage: schema `0001`, migrations with backup and checksums, private files | `09c32fa` |
 | 2026-12-23 | 1.5 Storage: artifact store, verified on read, safe against crashes | `503ae95` |
 | 2026-12-23 | 1.5 Storage: jobs, events, outbox, leases, attempts, iterations, configurations, repositories | `270a30d` |
+| 2026-12-23 | 1.5 Storage: test for the write lock, found missing by breaking the code on purpose | `c392a37` |
 
 Hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2). If it is squash-merged, look there instead of on `main`.
 
@@ -38,7 +39,6 @@ Hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/L
 All tests are unit tests or integration tests against real SQLite, real files and real Git. The skipped test (an unreadable config file) cannot run as root; it runs in CI.
 
 Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.md#3-corrections-to-the-phase-0-design). One more was found while building: the newest event of each job must survive retention, because `job_seq` continues from it.
-| 2026-12-23 | 1.5 Storage: test for the write lock, found missing by breaking the code on purpose | `c392a37` |
 
 ## User decisions
 
