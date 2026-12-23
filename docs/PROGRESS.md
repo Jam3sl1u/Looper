@@ -10,6 +10,7 @@ No provider integration has been run.
 |---|---|---|
 | 2026-12-23 | Phase 0: research, design, threat model, plan | `6d6be2c` ([pull request 1](https://github.com/Jam3sl1u/Looper/pull/1)) |
 | 2026-12-23 | Phase 1 technical plan | `d72c871` |
+| 2026-12-23 | 1.1 Workspace, strict TypeScript, lint, import boundaries (9 tests) | `9d8240b` |
 
 ## User decisions
 
