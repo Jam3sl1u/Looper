@@ -13,6 +13,7 @@ No provider integration has been run.
 | 2026-12-23 | 1.1 Workspace, strict TypeScript, lint, import boundaries (9 tests) | `9d8240b` |
 | 2026-12-23 | 1.2 CI on Linux (Node 22, 24) and macOS (Node 22) | `ccf2bfb` |
 | 2026-12-23 | 1.3 Contracts: enums, identifiers, errors | `baf771f` |
+| 2026-12-23 | 1.3 Contracts: review, plan and implementation reports with JSON Schema snapshots | `729b629` |
 
 ## User decisions
 

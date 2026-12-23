@@ -1,17 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { ProviderErrorKind, ReasonCode } from '../src/index.js';
-
-const design = readFileSync(new URL('../../../docs/TECHNICAL_DESIGN.md', import.meta.url), 'utf8');
+import { section } from './design-doc.js';
 
 it('lists the same block reasons as the design document', () => {
-  const section = design.slice(
-    design.indexOf('### Block reasons'),
-    design.indexOf('## 3. Pause, cancel'),
-  );
-  const documented = [...section.matchAll(/^\| (`.+?`) \|/gm)].flatMap((row) =>
-    [...(row[1] ?? '').matchAll(/`([A-Z_]+)`/g)].map((m) => m[1]),
-  );
+  const documented = [
+    ...section('### Block reasons', '## 3. Pause').matchAll(/^\| (`.+?`) \|/gm),
+  ].flatMap((row) => [...(row[1] ?? '').matchAll(/`([A-Z_]+)`/g)].map((m) => m[1]));
   expect([...documented].sort()).toEqual([...ReasonCode.options].sort());
 });
 
