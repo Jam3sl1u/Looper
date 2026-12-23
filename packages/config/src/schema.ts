@@ -270,3 +270,24 @@ export const JobOverrides = z
 export type EffectiveConfig = Omit<z.infer<typeof DefaultsFile>, 'version'> & {
   agents: z.infer<typeof Agents>;
 };
+
+const proposal = { name: CommandName, argv: Argv.optional(), timeout: Duration.optional() };
+
+/**
+ * `.reviewloop.yaml` in the reviewed repository. Untrusted: it may tighten policy or propose
+ * commands. A shell string, network access and variable names are not even accepted here.
+ */
+export const RepositoryFile = z
+  .strictObject({
+    agents: z.strictObject({ finalVerification: z.strictObject({ policy: FinalReviewPolicy }) }),
+    workflow: JobWorkflow.partial(),
+    limits: Limits.partial(),
+    timeouts: StageTimeouts.partial(),
+    riskTriggers: RiskTriggers.partial(),
+    riskPaths: PathGlobs,
+    setup: z.array(z.strictObject(proposal)).max(20),
+    checks: z.array(z.strictObject({ ...proposal, required: z.boolean().optional() })).max(50),
+  })
+  .partial()
+  .extend({ version });
+export type RepositoryFile = z.infer<typeof RepositoryFile>;
