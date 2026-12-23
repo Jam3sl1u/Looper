@@ -16,6 +16,7 @@ No provider integration has been run.
 | 2026-12-23 | 1.3 Contracts: review, plan and implementation reports with JSON Schema snapshots | `729b629` |
 | 2026-12-23 | 1.3 Contracts: events, job summary, provider data, API requests | `6d9a734` |
 | 2026-12-23 | 1.6 Test support: temporary directories and repositories, clock, IDs | `6ea2e43` |
+| 2026-12-23 | 1.4 Config: schemas per source, defaults, three profiles, value-free errors | `b0d69ce` |
 
 ## User decisions
 
