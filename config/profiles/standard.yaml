@@ -1,0 +1,35 @@
+version: 1
+description: Deep review, planned fixes, and an extra final review when the change is risky
+
+agents:
+  initialReview:
+    provider: codex
+    model: gpt-6.2-sol
+    requestedModel: GPT-6.2 Sol
+    effort: medium
+    prompt: prompts/initial-review.md
+  planning:
+    provider: claude
+    model: claude-opus-5-5
+    requestedModel: Claude Opus 5.5
+    effort: medium
+    prompt: prompts/remediation-planning.md
+  implementation:
+    provider: claude
+    model: claude-sonnet-5-5
+    requestedModel: Claude Sonnet 5.5
+    effort: medium
+    prompt: prompts/implementation.md
+  followUp:
+    provider: codex
+    model: gpt-6.1-terra
+    requestedModel: GPT-6.1 Terra
+    effort: medium
+    prompt: prompts/follow-up-review.md
+  finalVerification:
+    provider: codex
+    model: gpt-6.2-sol
+    requestedModel: GPT-6.2 Sol
+    effort: medium
+    prompt: prompts/final-verification.md
+    policy: risk-based
