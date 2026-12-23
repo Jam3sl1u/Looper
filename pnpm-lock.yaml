@@ -14,6 +14,9 @@ importers:
       '@reviewloop/contracts':
         specifier: workspace:*
         version: link:packages/contracts
+      '@reviewloop/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
@@ -57,11 +60,23 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/core:
+    dependencies:
+      '@reviewloop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/storage:
     dependencies:
       '@reviewloop/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@reviewloop/core':
+        specifier: workspace:*
+        version: link:../core
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0

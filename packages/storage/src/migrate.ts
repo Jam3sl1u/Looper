@@ -3,7 +3,7 @@ import { closeSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Db, runTx } from './db.js';
-import { StorageError } from './error.js';
+import { StorageError } from '@reviewloop/core/ports';
 import { ensurePrivateDir, PRIVATE_FILE } from './files.js';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));

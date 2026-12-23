@@ -4,7 +4,8 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { SequentialIds } from '../../../tests/support/ids.js';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
-import type { NewJob, Storage } from '../src/index.js';
+import type { NewJob } from '@reviewloop/core/ports';
+import type { Storage } from '../src/index.js';
 import { codeOf, openTestStorage } from './helpers.js';
 
 const TREE = 'a'.repeat(40);

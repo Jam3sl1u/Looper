@@ -1,21 +1,10 @@
 import { createHash } from 'node:crypto';
+import {
+  type JobConfigRecord,
+  type JobConfigRepository,
+  StorageError,
+} from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
-
-/** A frozen configuration. `json` is the exact text that `hash` covers. */
-export interface JobConfigRecord {
-  readonly hash: string;
-  readonly profile: string;
-  readonly json: string;
-  readonly createdAt: number;
-}
-
-export interface JobConfigRepository {
-  /** Storing the same configuration again changes nothing. */
-  put(record: JobConfigRecord): void;
-  /** Checks the hash, so the returned text is what the job was started with. */
-  get(hash: string): JobConfigRecord | undefined;
-}
 
 export function createJobConfigRepository(db: Db): JobConfigRepository {
   const insert = db.prepare(

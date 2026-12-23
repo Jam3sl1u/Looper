@@ -21,6 +21,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@reviewloop/contracts": "workspace:*",
+    "@reviewloop/core": "workspace:*",
     "@types/node": "22.20.8",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",

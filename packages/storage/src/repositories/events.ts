@@ -1,17 +1,7 @@
 import { EventEnvelope, SCHEMA_VERSION } from '@reviewloop/contracts';
+import { type EventRepository } from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
 import { decode, requireTx } from '../rows.js';
-
-export type NewEvent = Pick<EventEnvelope, 'jobId' | 'type' | 'attemptId' | 'payload' | 'at'>;
-
-export interface EventRepository {
-  /** Must run in the transaction that makes the change the event describes. */
-  append(event: NewEvent): EventEnvelope;
-  /** Events after a position, oldest first, of one job or of all. */
-  listAfter(query: { seq: number; jobId?: string; limit: number }): EventEnvelope[];
-  /** Position of the newest event of a job, or 0. */
-  lastSeq(jobId: string): number;
-}
 
 const COLUMNS =
   'schema_version, seq, job_id, job_seq, type, attempt_id, created_at AS at, payload_json';

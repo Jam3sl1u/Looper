@@ -1,0 +1,220 @@
+import type { AttemptStatus, EventEnvelope, JobState } from '@reviewloop/contracts';
+import type {
+  AttemptRecord,
+  IterationRecord,
+  JobRecord,
+  OutboxRecord,
+  RepositoryRecord,
+} from './records.js';
+
+type Input =
+  | 'iterationId'
+  | 'inputTree'
+  | 'inputSha256'
+  | 'promptVersionId'
+  | 'provider'
+  | 'requestedModel'
+  | 'effort'
+  | 'authMode';
+export type NewAttempt = Pick<
+  AttemptRecord,
+  'id' | 'jobId' | 'stage' | 'configHash' | 'createdAt'
+> &
+  Partial<Pick<AttemptRecord, Input>>;
+
+export interface AttemptResult {
+  readonly status: Exclude<AttemptStatus, 'PREPARED' | 'RUNNING'>;
+  readonly servedModel?: string | null;
+  readonly errorCode?: string | null;
+  readonly errorDetail?: string | null;
+}
+
+export interface AttemptRepository {
+  /** Creates a PREPARED attempt with the next ordinal. A job can have one active attempt. */
+  insert(attempt: NewAttempt): AttemptRecord;
+  get(id: string): AttemptRecord | undefined;
+  /** The PREPARED or RUNNING attempt of a job. */
+  active(jobId: string): AttemptRecord | undefined;
+  listByJob(jobId: string): AttemptRecord[];
+  /** PREPARED to RUNNING. */
+  start(
+    id: string,
+    process: { pid: number; processStartedAt: string } | null,
+    at: number,
+  ): AttemptRecord;
+  /** PREPARED or RUNNING to a final status. */
+  finish(id: string, result: AttemptResult, at: number): AttemptRecord;
+}
+
+export type NewEvent = Pick<EventEnvelope, 'jobId' | 'type' | 'attemptId' | 'payload' | 'at'>;
+
+export interface EventRepository {
+  /** Must run in the transaction that makes the change the event describes. */
+  append(event: NewEvent): EventEnvelope;
+  /** Events after a position, oldest first, of one job or of all. */
+  listAfter(query: { seq: number; jobId?: string; limit: number }): EventEnvelope[];
+  /** Position of the newest event of a job, or 0. */
+  lastSeq(jobId: string): number;
+}
+
+export interface IterationRepository {
+  insert(record: Omit<IterationRecord, 'endTree' | 'finishedAt'>): void;
+  finish(id: string, endTree: string, at: number): void;
+  listByJob(jobId: string): IterationRecord[];
+}
+
+/** A frozen configuration. `json` is the exact text that `hash` covers. */
+export interface JobConfigRecord {
+  readonly hash: string;
+  readonly profile: string;
+  readonly json: string;
+  readonly createdAt: number;
+}
+
+export interface JobConfigRepository {
+  /** Storing the same configuration again changes nothing. */
+  put(record: JobConfigRecord): void;
+  /** Checks the hash, so the returned text is what the job was started with. */
+  get(hash: string): JobConfigRecord | undefined;
+}
+
+export type NewJob = Pick<
+  JobRecord,
+  'id' | 'repositoryId' | 'configHash' | 'sourceRef' | 'baseRef' | 'limits' | 'createdAt'
+> & { readonly supersedesJobId?: JobRecord['supersedesJobId'] };
+
+/** Every job column that a patch may change. */
+export const JOB_PATCH_FIELDS = [
+  'state',
+  'resumeState',
+  'resumeAttemptId',
+  'reasonCode',
+  'reasonDetail',
+  'retryAt',
+  'sourceCommit',
+  'baseCommit',
+  'mergeBase',
+  'branch',
+  'worktreePath',
+  'iteration',
+  'finalReviewCount',
+  'finishedAt',
+] as const satisfies readonly (keyof JobRecord)[];
+
+/** Fields left out stay as they are. Use `null` to clear one. */
+export type JobPatch = Partial<Pick<JobRecord, (typeof JOB_PATCH_FIELDS)[number] | 'limits'>>;
+
+export interface JobFilter {
+  readonly states?: readonly JobState[];
+  readonly repositoryId?: string;
+  /** Only jobs older than this one, for paging. */
+  readonly before?: string;
+  readonly limit: number;
+}
+
+export interface JobRepository {
+  /** Creates a job in state QUEUED. */
+  insert(job: NewJob): JobRecord;
+  get(id: string): JobRecord | undefined;
+  /** Newest first. */
+  list(filter: JobFilter): JobRecord[];
+  /** Fails with VERSION_CONFLICT if the job changed since `expectedVersion` was read. */
+  update(id: string, expectedVersion: number, patch: JobPatch, at: number): JobRecord;
+}
+
+export interface Lease {
+  readonly resource: string;
+  readonly holder: string;
+  /** Rises on every acquisition, so work done under an older lease can be recognized. */
+  readonly epoch: number;
+  readonly expiresAt: number;
+}
+
+export interface LeaseRepository {
+  /** Returns undefined while someone holds the resource, the caller included. */
+  acquire(request: {
+    resource: string;
+    holder: string;
+    jobId: string | null;
+    now: number;
+    ttlMs: number;
+  }): Lease | undefined;
+  /** Extends a lease that is still valid, else fails with LEASE_LOST. */
+  renew(lease: Lease, now: number, ttlMs: number): Lease;
+  /** Does nothing if the lease was already lost. */
+  release(lease: Lease): void;
+  /** Call in the transaction of every write that the lease protects. */
+  assertHeld(lease: Lease, now: number): void;
+}
+
+export type NewNotification = Omit<OutboxRecord, 'status' | 'tries' | 'nextTryAt' | 'sentAt'> & {
+  readonly at: number;
+};
+
+export interface OutboxRepository {
+  /**
+   * Queues a notification in the transaction of the change it is about. Returns false if one with
+   * the same dedupe key exists, whatever its status.
+   */
+  enqueue(notification: NewNotification): boolean;
+  /** Takes due notifications for delivery: they become SENDING, with one more try. */
+  claimDue(now: number, limit: number): OutboxRecord[];
+  markSent(id: string, at: number): void;
+  /** Schedules another try, or gives up when `nextTryAt` is null. */
+  markUndelivered(id: string, nextTryAt: number | null): void;
+  /** At startup: notifications that were being sent during a crash are sent again. */
+  requeueInterrupted(): number;
+}
+
+export interface RepositoryRepository {
+  insert(record: Pick<RepositoryRecord, 'id' | 'rootPath' | 'gitCommonDir' | 'createdAt'>): void;
+  get(id: string): RepositoryRecord | undefined;
+  findByRoot(rootPath: string): RepositoryRecord | undefined;
+  acceptDisclosure(id: string, at: number): void;
+  acceptNoChecks(id: string, at: number): void;
+}
+
+export interface NewArtifact {
+  readonly content: string | Uint8Array;
+  /** What it is, such as "diff" or "check-log". */
+  readonly kind: string;
+  /** The content was cut to fit a size limit. */
+  readonly truncated: boolean;
+  /** The content went through redaction. State this honestly: it decides what may be exported. */
+  readonly redacted: boolean;
+  readonly createdAt: number;
+}
+export interface ArtifactInfo {
+  readonly sha256: string;
+  readonly kind: string;
+  readonly bytes: number;
+  readonly truncated: boolean;
+  readonly redacted: boolean;
+  readonly createdAt: number;
+}
+
+export interface ArtifactStore {
+  /** Stores content under its hash and returns the hash. Storing it again is harmless. */
+  put(artifact: NewArtifact): string;
+  /** Reads content and verifies its hash. */
+  get(sha256: string): Buffer;
+  info(sha256: string): ArtifactInfo | undefined;
+}
+
+/** Everything the engine persists. Synchronous, so that no other work can slip into a change. */
+export interface Store {
+  /**
+   * Runs `fn` in one write transaction. An error rolls everything back, and nested calls become
+   * savepoints. `fn` must be synchronous.
+   */
+  tx<T>(fn: () => T): T;
+  readonly artifacts: ArtifactStore;
+  readonly repositories: RepositoryRepository;
+  readonly jobConfigs: JobConfigRepository;
+  readonly jobs: JobRepository;
+  readonly leases: LeaseRepository;
+  readonly iterations: IterationRepository;
+  readonly attempts: AttemptRepository;
+  readonly events: EventRepository;
+  readonly outbox: OutboxRepository;
+}

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Db } from './db.js';
-import { StorageError } from './error.js';
+import { StorageError } from '@reviewloop/core/ports';
 
 const toCamel = (column: string): string =>
   column.replace(/_([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase());

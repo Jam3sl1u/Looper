@@ -1,25 +1,6 @@
-import { GitObjectId, idSchema, Timestamp } from '@reviewloop/contracts';
-import { z } from 'zod';
+import { IterationRecord, type IterationRepository, StorageError } from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
 import { decode } from '../rows.js';
-
-export const IterationRecord = z.strictObject({
-  id: idSchema('iteration'),
-  jobId: idSchema('job'),
-  number: z.int().positive(),
-  startTree: GitObjectId,
-  endTree: GitObjectId.nullable(),
-  startedAt: Timestamp,
-  finishedAt: Timestamp.nullable(),
-});
-export type IterationRecord = z.infer<typeof IterationRecord>;
-
-export interface IterationRepository {
-  insert(record: Omit<IterationRecord, 'endTree' | 'finishedAt'>): void;
-  finish(id: string, endTree: string, at: number): void;
-  listByJob(jobId: string): IterationRecord[];
-}
 
 export function createIterationRepository(db: Db): IterationRepository {
   const insert = db.prepare(

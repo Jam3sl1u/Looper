@@ -1,88 +1,11 @@
 import {
-  GitObjectId,
-  idSchema,
-  JobState,
-  ReasonCode,
-  ResumeState,
-  Sha256,
-  Timestamp,
-} from '@reviewloop/contracts';
-import { z } from 'zod';
-import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
-import { assignments, decode, decodeOptional } from '../rows.js';
-
-export const JobRecord = z.strictObject({
-  id: idSchema('job'),
-  repositoryId: idSchema('repository'),
-  configHash: Sha256,
-  state: JobState,
-  resumeState: ResumeState.nullable(),
-  resumeAttemptId: idSchema('attempt').nullable(),
-  reasonCode: ReasonCode.nullable(),
-  reasonDetail: z.string().nullable(),
-  retryAt: Timestamp.nullable(),
-  sourceRef: z.string(),
-  baseRef: z.string(),
-  sourceCommit: GitObjectId.nullable(),
-  baseCommit: GitObjectId.nullable(),
-  mergeBase: GitObjectId.nullable(),
-  branch: z.string().nullable(),
-  worktreePath: z.string().nullable(),
-  iteration: z.int().nonnegative(),
-  finalReviewCount: z.int().nonnegative(),
-  /** Limits of this job. They start from its configuration and may be raised by the user. */
-  limits: z.record(z.string(), z.number()),
-  supersedesJobId: idSchema('job').nullable(),
-  version: z.int().positive(),
-  createdAt: Timestamp,
-  updatedAt: Timestamp,
-  finishedAt: Timestamp.nullable(),
-});
-export type JobRecord = z.infer<typeof JobRecord>;
-
-export type NewJob = Pick<
+  JOB_PATCH_FIELDS,
   JobRecord,
-  'id' | 'repositoryId' | 'configHash' | 'sourceRef' | 'baseRef' | 'limits' | 'createdAt'
-> & { readonly supersedesJobId?: JobRecord['supersedesJobId'] };
-
-const PATCHABLE = [
-  'state',
-  'resumeState',
-  'resumeAttemptId',
-  'reasonCode',
-  'reasonDetail',
-  'retryAt',
-  'sourceCommit',
-  'baseCommit',
-  'mergeBase',
-  'branch',
-  'worktreePath',
-  'iteration',
-  'finalReviewCount',
-  'finishedAt',
-] as const satisfies readonly (keyof JobRecord)[];
-
-/** Fields left out stay as they are. Use `null` to clear one. */
-export type JobPatch = Partial<Pick<JobRecord, (typeof PATCHABLE)[number] | 'limits'>>;
-
-export interface JobFilter {
-  readonly states?: readonly JobState[];
-  readonly repositoryId?: string;
-  /** Only jobs older than this one, for paging. */
-  readonly before?: string;
-  readonly limit: number;
-}
-
-export interface JobRepository {
-  /** Creates a job in state QUEUED. */
-  insert(job: NewJob): JobRecord;
-  get(id: string): JobRecord | undefined;
-  /** Newest first. */
-  list(filter: JobFilter): JobRecord[];
-  /** Fails with VERSION_CONFLICT if the job changed since `expectedVersion` was read. */
-  update(id: string, expectedVersion: number, patch: JobPatch, at: number): JobRecord;
-}
+  type JobRepository,
+  StorageError,
+} from '@reviewloop/core/ports';
+import type { Db } from '../db.js';
+import { assignments, decode, decodeOptional } from '../rows.js';
 
 export function createJobRepository(db: Db): JobRepository {
   const insert = db.prepare(
@@ -133,7 +56,7 @@ export function createJobRepository(db: Db): JobRepository {
     },
 
     update(id, expectedVersion, { limits, ...patch }, at) {
-      const { sql, values } = assignments(patch, PATCHABLE);
+      const { sql, values } = assignments(patch, JOB_PATCH_FIELDS);
       if (limits) {
         sql.push('limits_json = ?');
         values.push(JSON.stringify(limits));
