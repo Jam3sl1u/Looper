@@ -32,6 +32,8 @@ Detailed plan: [plans/PHASE_1.md](plans/PHASE_1.md). It splits these tasks into 
 
 Goal: the full loop with fake providers, fake Git and fake checks.
 
+Detailed plan: [plans/PHASE_2.md](plans/PHASE_2.md). It splits these tasks into smaller commits and does 2.5 before 2.2.
+
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
 | 2.1 Transitions | `packages/core/src/machine/{transition,states,effects}.ts` | One test for each of T01 to T32; every unlisted state and event pair is rejected; property test: no path to `READY_TO_MERGE` skips the gate | M | `feat(core): define the job state machine` |
