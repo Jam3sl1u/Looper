@@ -21,6 +21,7 @@ No provider integration has been run.
 | 2026-12-23 | 1.4 Config: `.reviewloop.yaml` tightens or proposes, checked by a property test | `e2e1d6f` |
 | 2026-12-23 | 1.5 Storage: schema `0001`, migrations with backup and checksums, private files | `09c32fa` |
 | 2026-12-23 | 1.5 Storage: artifact store, verified on read, safe against crashes | `503ae95` |
+| 2026-12-23 | 1.5 Storage: jobs, events, outbox, leases, attempts, iterations, configurations, repositories | `270a30d` |
 
 ## User decisions
 

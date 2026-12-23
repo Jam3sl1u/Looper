@@ -39,6 +39,7 @@ function setup() {
     repositoryId,
     newJob,
     job: storage.jobs.insert(newJob()),
+    dataDir,
     /** A second connection, as another process would have. */
     other: () => openTestStorage(dataDir),
     /** Direct access, to create damage that the API would not allow. */
@@ -185,6 +186,19 @@ describe('transactions', () => {
     expect(storage.jobs.get(job.id)?.state).toBe('INITIALIZING');
     expect(storage.events.lastSeq(job.id)).toBeGreaterThan(0);
     expect(storage.outbox.claimDue(100, 10)).toHaveLength(1);
+  });
+
+  it('lock out other writers from the start, before the first write', () => {
+    const { storage, dataDir } = setup();
+    const other = new Database(join(dataDir, 'reviewloop.db'), { timeout: 0 });
+    onTestFinished(() => {
+      other.close();
+    });
+    const write = () => other.exec('BEGIN IMMEDIATE; ROLLBACK');
+    storage.tx(() => {
+      expect(write).toThrow(/locked/);
+    });
+    expect(write).not.toThrow();
   });
 
   it('roll back an async function', () => {
