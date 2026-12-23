@@ -622,17 +622,24 @@ Both the reported and the effective verdict are stored. Confidence is shown as a
 
 | Status | Meaning | Next |
 |---|---|---|
-| `OPEN` | Reported | `VALIDATED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
-| `VALIDATED` | Planner agrees | `IN_PROGRESS` |
+| `OPEN` | Reported | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
+| `VALIDATED` | Planner agrees | `IN_PROGRESS`, `RESOLVED`, `REJECTED`, `NEEDS_INPUT` |
 | `IN_PROGRESS` | In the current plan | `RESOLVED`, `VALIDATED` |
 | `RESOLVED` | A checkpoint claims a fix | `VERIFIED`, `REOPENED` |
 | `VERIFIED` | A reviewer confirmed the fix | `REOPENED` |
 | `REJECTED` | Reviewer or user agreed it is not a defect | `REOPENED` |
 | `DEFERRED` | Non-blocking, reported only | `REOPENED` |
-| `REOPENED` | New evidence | `VALIDATED`, `REJECTED`, `NEEDS_INPUT` |
-| `NEEDS_INPUT` | Waiting for the user | `VALIDATED`, `REJECTED`, `DEFERRED` |
+| `REOPENED` | A fix failed, or new evidence | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
+| `NEEDS_INPUT` | Waiting for the user | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED` |
 
-"Unresolved" in gate rule G3 means any status except `VERIFIED`, `REJECTED` and `DEFERRED`. A blocking finding can become `DEFERRED` only by a recorded user decision. `REOPENED` requires new evidence text that differs from what is stored.
+"Unresolved" in gate rule G3 means any status except `VERIFIED`, `REJECTED` and `DEFERRED`. A blocking finding can become `DEFERRED` only by a recorded user decision.
+
+- From `VERIFIED`, `REJECTED` or `DEFERRED`, `REOPENED` requires evidence text that differs from what is stored. From `RESOLVED`, "still present" is enough.
+- A finding the **user** rejected or deferred stays closed for the job. A reviewer's repeated report is only noted.
+- One change can fix several findings, so any open finding can go through `RESOLVED` to `VERIFIED` when the reviewed content is newer than the last review.
+- A repeated report can raise severity and blocking, never lower them.
+- A failed required check becomes a finding identified by check name and failure signature. Only the engine closes it, when that failure is gone.
+- Agents and people refer to findings by number within the job: `F1`, `F2`.
 
 **Fingerprint:** SHA-256 of category, repository-relative path, symbol (or, without one, a hash of the cited lines with whitespace removed), and the sorted significant words of the title. Line numbers are left out because they move.
 

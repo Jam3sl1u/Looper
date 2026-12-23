@@ -1,7 +1,11 @@
 import {
   AttemptStatus,
   BillingMode,
+  Category,
+  Disposition,
   Effort,
+  FindingRelation,
+  FindingStatus,
   GitObjectId,
   idSchema,
   JobState,
@@ -10,6 +14,7 @@ import {
   ProviderId,
   ReasonCode,
   ResumeState,
+  Severity,
   Sha256,
   Stage,
   Timestamp,
@@ -112,3 +117,71 @@ export const RepositoryRecord = z.strictObject({
   createdAt: Timestamp,
 });
 export type RepositoryRecord = z.infer<typeof RepositoryRecord>;
+
+/** Who changed a finding. */
+export const FindingActor = z.enum(['reviewer', 'planner', 'implementer', 'engine', 'user']);
+export type FindingActor = z.infer<typeof FindingActor>;
+
+export const FindingBody = z.strictObject({
+  /** A failed check has no reviewer, and no agent may argue about it. */
+  origin: z.enum(['review', 'check']),
+  /** Set when `origin` is `check`. */
+  checkName: z.string().nullable(),
+  /** The reviewer's own label, kept as a note. */
+  reporterId: z.string().nullable(),
+  description: z.string(),
+  evidence: z.string(),
+  recommendation: z.string(),
+  confidence: z.number().nullable(),
+});
+export type FindingBody = z.infer<typeof FindingBody>;
+
+export const FindingRecord = z.strictObject({
+  id: idSchema('finding'),
+  jobId: idSchema('job'),
+  /** Counts from 1 within a job. Agents and people see it as `F1`. */
+  number: z.int().positive(),
+  status: FindingStatus,
+  severity: Severity,
+  category: Category,
+  blocking: z.boolean(),
+  file: z.string().nullable(),
+  symbol: z.string().nullable(),
+  startLine: z.int().positive().nullable(),
+  endLine: z.int().positive().nullable(),
+  title: z.string(),
+  body: FindingBody,
+  fingerprint: Sha256,
+  /** Fix attempts that ended, successful or not. */
+  attemptCount: z.int().nonnegative(),
+  /** How often a reviewer maintained it against the planner. */
+  disputeCount: z.int().nonnegative(),
+  firstReviewId: idSchema('review').nullable(),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+});
+export type FindingRecord = z.infer<typeof FindingRecord>;
+
+export const FindingHistoryRecord = z.strictObject({
+  id: idSchema('findingHistory'),
+  findingId: idSchema('finding'),
+  attemptId: idSchema('attempt').nullable(),
+  actor: FindingActor,
+  fromStatus: FindingStatus.nullable(),
+  /** Equal to `fromStatus` for a note that changes nothing, such as a dispute. */
+  toStatus: FindingStatus,
+  disposition: Disposition.nullable(),
+  rationale: z.string().nullable(),
+  evidence: z.string().nullable(),
+  checkpointId: idSchema('checkpoint').nullable(),
+  createdAt: Timestamp,
+});
+export type FindingHistoryRecord = z.infer<typeof FindingHistoryRecord>;
+
+export const FindingLinkRecord = z.strictObject({
+  findingId: idSchema('finding'),
+  otherId: idSchema('finding'),
+  relation: FindingRelation,
+  score: z.number().nullable(),
+});
+export type FindingLinkRecord = z.infer<typeof FindingLinkRecord>;

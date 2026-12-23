@@ -25,6 +25,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-23 | 1.5 Storage: test for the write lock, found missing by breaking the code on purpose | `c392a37` |
 | 2026-12-23 | Phase 2 technical plan | `6e3f255` |
 | 2026-12-23 | 2.3 Core ports: records and repository interfaces moved from storage | `08eb23f` |
+| 2026-12-23 | 2.1 State machine: transitions T01 to T33, preconditions, remedies | `cfdb3f3` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
