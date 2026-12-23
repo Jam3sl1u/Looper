@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 0, research and design. Documents complete, waiting for the user's go-ahead for Phase 1.
+**Current phase:** 1, foundations. Plan written, building not started.
 
 No application code exists. No provider integration has been run.
 
@@ -8,11 +8,8 @@ No application code exists. No provider integration has been run.
 
 | Date | Milestone | Commit |
 |---|---|---|
-| 2026-12-23 | Provider research and capability matrix | `8ce7c1d` |
-| 2026-12-23 | Architecture and ADRs 0001 to 0010 | `c658999` |
-| 2026-12-23 | State machine, schema, contracts, API design | `b2c8b8d` |
-| 2026-12-23 | Threat model | `0c9181a` |
-| 2026-12-23 | Implementation plan, roadmap, this file | the commit that adds this row |
+| 2026-12-23 | Phase 0: research, design, threat model, plan | `6d6be2c` ([pull request 1](https://github.com/Jam3sl1u/Looper/pull/1)) |
+| 2026-12-23 | Phase 1 technical plan | the commit that adds this row |
 
 ## User decisions
 
@@ -22,6 +19,7 @@ No application code exists. No provider integration has been run.
 | 2026-12-23 | macOS is the primary platform |
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
+| 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
 
 ## Open
 
@@ -31,4 +29,4 @@ No application code exists. No provider integration has been run.
 
 ## Next
 
-Phase 1, task 1.1 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-1-foundations).
+Commit 1 in [plans/PHASE_1.md](plans/PHASE_1.md#10-branches-commits-and-progress).
