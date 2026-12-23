@@ -1,0 +1,38 @@
+version: 1
+description: Faster and cheaper, with at most two rounds and no final review
+
+agents:
+  initialReview:
+    provider: codex
+    model: gpt-6.2-sol
+    requestedModel: GPT-6.2 Sol
+    effort: medium
+    prompt: prompts/initial-review.md
+  planning:
+    provider: claude
+    model: claude-sonnet-5-5
+    requestedModel: Claude Sonnet 5.5
+    effort: medium
+    prompt: prompts/remediation-planning.md
+  implementation:
+    provider: claude
+    model: claude-sonnet-5-5
+    requestedModel: Claude Sonnet 5.5
+    effort: medium
+    prompt: prompts/implementation.md
+  followUp:
+    provider: codex
+    model: gpt-6.1-terra
+    requestedModel: GPT-6.1 Terra
+    effort: medium
+    prompt: prompts/follow-up-review.md
+  finalVerification:
+    provider: codex
+    model: gpt-6.2-sol
+    requestedModel: GPT-6.2 Sol
+    effort: medium
+    prompt: prompts/final-verification.md
+    policy: 'off'
+
+workflow:
+  maxIterations: 2

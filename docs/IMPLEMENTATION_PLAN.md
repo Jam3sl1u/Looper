@@ -15,6 +15,8 @@ Size is relative (S, M, L), not a time estimate. Nothing has been built yet that
 
 Goal: a clean build with contracts, config and storage. Depends on: Phase 0 approval.
 
+Detailed plan: [plans/PHASE_1.md](plans/PHASE_1.md). It splits these tasks into smaller commits and does 1.6 before 1.4.
+
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
 | 1.1 Workspace | `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `.nvmrc` | A deliberate bad import fails the boundary check | S | `chore: initialize monorepo and development tooling` |

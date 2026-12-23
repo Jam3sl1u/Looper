@@ -1,18 +1,44 @@
 # Progress
 
-**Current phase:** 0, research and design. Documents complete, waiting for the user's go-ahead for Phase 1.
+**Current phase:** 1, foundations. Built, waiting for review and the go-ahead for Phase 2.
 
-No application code exists. No provider integration has been run.
+Nothing can review a branch yet, and no provider has been called.
 
 ## Completed
 
 | Date | Milestone | Commit |
 |---|---|---|
-| 2026-12-23 | Provider research and capability matrix | `8ce7c1d` |
-| 2026-12-23 | Architecture and ADRs 0001 to 0010 | `c658999` |
-| 2026-12-23 | State machine, schema, contracts, API design | `b2c8b8d` |
-| 2026-12-23 | Threat model | `0c9181a` |
-| 2026-12-23 | Implementation plan, roadmap, this file | the commit that adds this row |
+| 2026-12-23 | Phase 0: research, design, threat model, plan | `6d6be2c` ([pull request 1](https://github.com/Jam3sl1u/Looper/pull/1)) |
+| 2026-12-23 | Phase 1 technical plan | `d72c871` |
+| 2026-12-23 | 1.1 Workspace, strict TypeScript, lint, import boundaries (9 tests) | `9d8240b` |
+| 2026-12-23 | 1.2 CI on Linux (Node 22, 24) and macOS (Node 22) | `ccf2bfb` |
+| 2026-12-23 | 1.3 Contracts: enums, identifiers, errors | `baf771f` |
+| 2026-12-23 | 1.3 Contracts: review, plan and implementation reports with JSON Schema snapshots | `729b629` |
+| 2026-12-23 | 1.3 Contracts: events, job summary, provider data, API requests | `6d9a734` |
+| 2026-12-23 | 1.6 Test support: temporary directories and repositories, clock, IDs | `6ea2e43` |
+| 2026-12-23 | 1.4 Config: schemas per source, defaults, three profiles, value-free errors | `b0d69ce` |
+| 2026-12-23 | 1.4 Config: precedence, profiles, directories, frozen and hashed result | `b067a73` |
+| 2026-12-23 | 1.4 Config: `.reviewloop.yaml` tightens or proposes, checked by a property test | `e2e1d6f` |
+| 2026-12-23 | 1.5 Storage: schema `0001`, migrations with backup and checksums, private files | `09c32fa` |
+| 2026-12-23 | 1.5 Storage: artifact store, verified on read, safe against crashes | `503ae95` |
+| 2026-12-23 | 1.5 Storage: jobs, events, outbox, leases, attempts, iterations, configurations, repositories | `270a30d` |
+| 2026-12-23 | 1.5 Storage: test for the write lock, found missing by breaking the code on purpose | `c392a37` |
+
+Hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2). If it is squash-merged, look there instead of on `main`.
+
+## Phase 1 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux, Node 22.24 | Passed at `270a30d`: 236 tests, 1 skipped. One test was added after that |
+| CI, Linux, Node 22 and 24 | Passed at `270a30d` |
+| CI, macOS, Node 22 | Passed at `b067a73`, before storage existed. For the finished phase see the checks on pull request 2 |
+| Built packages loaded by plain Node 22 and 24 | Passed, by hand |
+| Repository trust rules | 300 generated files per run. Four deliberate bugs in the rules were each caught |
+
+All tests are unit tests or integration tests against real SQLite, real files and real Git. The skipped test (an unreadable config file) cannot run as root; it runs in CI.
+
+Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.md#3-corrections-to-the-phase-0-design). One more was found while building: the newest event of each job must survive retention, because `job_seq` continues from it.
 
 ## User decisions
 
@@ -22,13 +48,16 @@ No application code exists. No provider integration has been run.
 | 2026-12-23 | macOS is the primary platform |
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
+| 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
 
 ## Open
 
 - R1 to R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), all needed by Phase 3
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
-- No macOS machine in the development environment
+- No macOS machine in the development environment. macOS is tested only through CI
+- Files left in `artifacts/tmp` by a crash are not removed yet (Phase 6, with cleanup)
+- Built-in configuration is read from the checkout; a packed install needs its own path (Phase 10)
 
 ## Next
 
-Phase 1, task 1.1 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-1-foundations).
+Phase 2, deterministic engine. First its detailed plan, then task 2.1 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-2-deterministic-engine).

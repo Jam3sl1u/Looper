@@ -1,0 +1,78 @@
+# Built-in defaults. Override them in ~/.config/reviewloop/config.yaml, not here.
+# Agents come from the selected profile in config/profiles/.
+version: 1
+profile: standard
+
+providers:
+  codex: { billingMode: subscription }
+  claude: { billingMode: subscription }
+
+workflow:
+  maxIterations: 5
+  maxRepeatedFindingAttempts: 2
+  maxConcurrentJobs: 1
+  minimumActionableSeverity: medium
+
+limits:
+  maxChangedFiles: 40
+  maxChangedLines: 1500
+  maxFinalReviews: 2
+  jobActiveTime: 4h
+
+timeouts:
+  review: 30m
+  planning: 30m
+  implementation: 45m
+  check: 15m
+  setup: 15m
+  healthProbe: 20s
+
+# With the policy "risk-based", any one of these asks for an independent final review.
+riskTriggers:
+  iterations: 2
+  changedLines: 400
+  changedFiles: 15
+  severity: high
+
+findings:
+  sameThreshold: 0.85
+  possibleDuplicateThreshold: 0.6
+
+validation:
+  allowWaivingNewFailures: false
+
+setup: []
+checks: []
+
+riskPaths:
+  - '**/auth/**'
+  - '**/security/**'
+  - '**/migrations/**'
+  - '**/*.sql'
+  - '.github/workflows/**'
+
+testGlobs:
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/*_test.*'
+  - '**/test_*.py'
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/__tests__/**'
+
+# Fixed in this release. Any other value is an error.
+git:
+  useWorktrees: true
+  checkpointCommits: true
+  autoPush: false
+  autoMerge: false
+  autoApply: false
+
+notifications:
+  onHumanInput: true
+  onCompletion: true
+  onFailure: true
+  onRateLimit: true
+
+sandbox:
+  mode: enforced

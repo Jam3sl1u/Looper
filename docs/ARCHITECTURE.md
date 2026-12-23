@@ -2,7 +2,7 @@
 
 How ReviewLoop is divided, what may depend on what, and how it runs on a machine. Behavior is in [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), threats in [SECURITY.md](SECURITY.md).
 
-Status: design. Nothing here is built yet.
+Status: design, being built. [PROGRESS.md](PROGRESS.md) says what exists.
 
 ## Principles
 
@@ -150,7 +150,7 @@ Upgrade: stop the daemon, back up the database, migrate, start. A binary older t
 
 | Choice | Version | Record |
 |---|---|---|
-| Node.js, pnpm workspaces, TypeScript, Vitest, ESLint | >=22.12, 10, 6.0.3, 5, 10 | [0001](decisions/0001-monorepo-and-toolchain.md) |
+| Node.js, pnpm workspaces, TypeScript, Vitest, ESLint | 22.13+ or 24, 10, 6.0.3, 5, 10 | [0001](decisions/0001-monorepo-and-toolchain.md) |
 | better-sqlite3 | 13 | [0002](decisions/0002-sqlite-driver.md) |
 | Hand-written pure state machine and outbox | | [0003](decisions/0003-state-machine-and-outbox.md) |
 | Official SDKs behind one port | exact pins | [0004](decisions/0004-provider-adapters.md) |

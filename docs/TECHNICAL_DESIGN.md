@@ -135,7 +135,7 @@ If a provider process ignores the abort, it is killed. The provider may still fi
 
 ### Every agent stage
 
-1. **Prepare.** In one transaction insert a `stage_attempts` row (`PREPARED`) with input tree, config hash, prompt version, requested model and effort, and idempotency key.
+1. **Prepare.** In one transaction insert a `stage_attempts` row (`PREPARED`) with input tree, config hash, prompt version, requested model and effort. `(job_id, stage, ordinal)` identifies the attempt and is unique.
 2. **Guard.** Repeat the auth check. An unrecognized or conflicting login mode is `AUTH_AMBIGUOUS`. Confirm the worktree tree equals the input tree.
 3. **Launch.** Start the child through our launcher, which waits. Store pid and process start time (`RUNNING`), then release it. The launcher exits if the engine dies before releasing it, so no unrecorded process can do work. The session ID is stored when the provider reports it.
 4. **Stream.** Normalize provider events, redact, store in order.
@@ -236,7 +236,7 @@ On startup the engine takes the instance lock, then reconciles every non-termina
 
 ## 7. Database
 
-The schema below is migration `0001`. Times are Unix milliseconds. IDs are ULIDs with a type prefix.
+The schema below is migration `0001`; a test keeps the two identical. Times are Unix milliseconds. IDs are ULIDs with a type prefix.
 
 ```sql
 CREATE TABLE schema_migrations (
@@ -255,7 +255,7 @@ CREATE TABLE repositories (
 ) STRICT;
 CREATE TABLE artifacts (
   sha256 TEXT PRIMARY KEY, kind TEXT NOT NULL, bytes INTEGER NOT NULL,
-  truncated INTEGER NOT NULL DEFAULT 0, redacted INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  truncated INTEGER NOT NULL, redacted INTEGER NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
 CREATE TABLE prompt_versions (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, content_sha256 TEXT NOT NULL,
@@ -274,7 +274,7 @@ CREATE TABLE jobs (
     'FINAL_VERIFICATION','READY_TO_MERGE','COMPLETED','AWAITING_HUMAN_INPUT',
     'AWAITING_APPROVAL','PAUSED','RATE_LIMITED','STALE','BLOCKED','FAILED','CANCELLED')),
   resume_state TEXT,
-  resume_attempt_id TEXT,
+  resume_attempt_id TEXT REFERENCES stage_attempts(id),
   reason_code TEXT,
   reason_detail TEXT,
   retry_at INTEGER,
@@ -331,7 +331,7 @@ CREATE TABLE reviews (
   id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL UNIQUE REFERENCES stage_attempts(id),
   job_id TEXT NOT NULL REFERENCES jobs(id),
   kind TEXT NOT NULL CHECK (kind IN ('INITIAL','FOLLOW_UP','FINAL')),
-  tree TEXT NOT NULL, config_hash TEXT NOT NULL,
+  tree TEXT NOT NULL, config_hash TEXT NOT NULL REFERENCES job_configs(hash),
   reported_verdict TEXT NOT NULL, effective_verdict TEXT NOT NULL,
   report_json TEXT NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
@@ -354,7 +354,7 @@ CREATE TABLE finding_history (
   id TEXT PRIMARY KEY, finding_id TEXT NOT NULL REFERENCES findings(id),
   attempt_id TEXT REFERENCES stage_attempts(id), actor TEXT NOT NULL,
   from_status TEXT, to_status TEXT NOT NULL, disposition TEXT, rationale TEXT,
-  evidence_json TEXT, checkpoint_id TEXT, created_at INTEGER NOT NULL
+  evidence_json TEXT, checkpoint_id TEXT REFERENCES checkpoints(id), created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX finding_history_by_finding ON finding_history(finding_id, created_at);
 CREATE TABLE finding_links (
@@ -382,7 +382,7 @@ CREATE INDEX checkpoints_by_tree ON checkpoints(job_id, tree);
 CREATE TABLE validation_runs (
   id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES stage_attempts(id),
   kind TEXT NOT NULL CHECK (kind IN ('SETUP','BASELINE','ITERATION')),
-  tree TEXT NOT NULL, config_hash TEXT NOT NULL, sandbox TEXT NOT NULL,
+  tree TEXT NOT NULL, config_hash TEXT NOT NULL REFERENCES job_configs(hash), sandbox TEXT NOT NULL,
   started_at INTEGER NOT NULL, finished_at INTEGER
 ) STRICT;
 CREATE TABLE check_results (
@@ -408,7 +408,7 @@ CREATE TABLE questions (
 CREATE UNIQUE INDEX one_open_question_per_topic ON questions(job_id, topic_key) WHERE status = 'OPEN';
 CREATE TABLE answers (
   id TEXT PRIMARY KEY, question_id TEXT NOT NULL UNIQUE REFERENCES questions(id),
-  choice_id TEXT, text TEXT, actor TEXT NOT NULL, created_at INTEGER NOT NULL,
+  choice_id TEXT, text TEXT, actor TEXT NOT NULL, client TEXT NOT NULL, created_at INTEGER NOT NULL,
   CHECK (choice_id IS NOT NULL OR text IS NOT NULL)
 ) STRICT;
 CREATE TABLE approvals (
@@ -428,7 +428,8 @@ CREATE TABLE apply_operations (
 CREATE TABLE events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL REFERENCES jobs(id),
   job_seq INTEGER NOT NULL, type TEXT NOT NULL, schema_version TEXT NOT NULL,
-  attempt_id TEXT, payload_json TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (job_id, job_seq)
+  attempt_id TEXT REFERENCES stage_attempts(id), payload_json TEXT NOT NULL, created_at INTEGER NOT NULL,
+  UNIQUE (job_id, job_seq)
 ) STRICT;
 CREATE TABLE outbox (
   id TEXT PRIMARY KEY, dedupe_key TEXT NOT NULL UNIQUE, job_id TEXT NOT NULL REFERENCES jobs(id),
@@ -474,9 +475,9 @@ erDiagram
     jobs ||--o{ apply_operations : applies
 ```
 
-**Migrations.** Numbered SQL files, forward only, each in a transaction, with stored checksums. The database is copied before migrating. A changed checksum or a newer schema refuses to start.
+**Migrations.** Numbered SQL files, forward only, each in a transaction, with stored checksums. An existing database is copied to `backups/` before migrating. A changed checksum or a newer schema refuses to start.
 
-**Retention.** `reviewloop cleanup` lists what it would remove and needs confirmation. Defaults: artifacts of finished jobs 30 days, events 180 days, audit log kept. Worktrees are never removed automatically.
+**Retention.** `reviewloop cleanup` lists what it would remove and needs confirmation. Defaults: artifacts of finished jobs 30 days, events 180 days, audit log kept. The newest event of each job always stays, because `job_seq` continues from it. Worktrees are never removed automatically.
 
 ## 8. Contracts
 
