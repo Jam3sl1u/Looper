@@ -55,7 +55,7 @@ Until Phase 6 the CLI hosts the engine in its own process, holding the same sing
 
 ## Packages
 
-Fewer packages than the spec suggests. Splits exist only where a dependency rule needs enforcing.
+Splits exist only where a dependency rule needs enforcing.
 
 | Package | Owns | May import |
 |---|---|---|
