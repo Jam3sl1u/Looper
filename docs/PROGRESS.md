@@ -1,8 +1,8 @@
 # Progress
 
-**Current phase:** 1, foundations, in progress on `claude/phase-1-foundations`.
+**Current phase:** 1, foundations. Built, waiting for review and the go-ahead for Phase 2.
 
-No provider integration has been run.
+Nothing can review a branch yet, and no provider has been called.
 
 ## Completed
 
@@ -23,6 +23,23 @@ No provider integration has been run.
 | 2026-12-23 | 1.5 Storage: artifact store, verified on read, safe against crashes | `503ae95` |
 | 2026-12-23 | 1.5 Storage: jobs, events, outbox, leases, attempts, iterations, configurations, repositories | `270a30d` |
 
+Hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2). If it is squash-merged, look there instead of on `main`.
+
+## Phase 1 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux, Node 22.24 | Passed at `270a30d`: 236 tests, 1 skipped. One test was added after that |
+| CI, Linux, Node 22 and 24 | Passed at `270a30d` |
+| CI, macOS, Node 22 | Passed at `b067a73`, before storage existed. For the finished phase see the checks on pull request 2 |
+| Built packages loaded by plain Node 22 and 24 | Passed, by hand |
+| Repository trust rules | 300 generated files per run. Four deliberate bugs in the rules were each caught |
+
+All tests are unit tests or integration tests against real SQLite, real files and real Git. The skipped test (an unreadable config file) cannot run as root; it runs in CI.
+
+Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.md#3-corrections-to-the-phase-0-design). One more was found while building: the newest event of each job must survive retention, because `job_seq` continues from it.
+| 2026-12-23 | 1.5 Storage: test for the write lock, found missing by breaking the code on purpose | `c392a37` |
+
 ## User decisions
 
 | Date | Decision |
@@ -37,8 +54,10 @@ No provider integration has been run.
 
 - R1 to R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), all needed by Phase 3
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
-- No macOS machine in the development environment
+- No macOS machine in the development environment. macOS is tested only through CI
+- Files left in `artifacts/tmp` by a crash are not removed yet (Phase 6, with cleanup)
+- Built-in configuration is read from the checkout; a packed install needs its own path (Phase 10)
 
 ## Next
 
-Commit 1 in [plans/PHASE_1.md](plans/PHASE_1.md#10-branches-commits-and-progress).
+Phase 2, deterministic engine. First its detailed plan, then task 2.1 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-2-deterministic-engine).
