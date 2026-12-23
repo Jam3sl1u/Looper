@@ -30,6 +30,7 @@ stateDiagram-v2
     PLANNING --> IMPLEMENTING
     PLANNING --> FOLLOW_UP_REVIEW: every finding disputed
     IMPLEMENTING --> VALIDATING
+    IMPLEMENTING --> PLANNING: plan infeasible
     VALIDATING --> FOLLOW_UP_REVIEW
     FOLLOW_UP_REVIEW --> PLANNING: changes required
     FOLLOW_UP_REVIEW --> FINAL_VERIFICATION: ready
@@ -65,7 +66,7 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 | T14 | `FINAL_VERIFICATION` → `PLANNING` | `FINAL_REVIEW_ACCEPTED` | Independent review requires changes; budget remains | Open next iteration; start planner |
 | T15 | `FINAL_VERIFICATION` → `READY_TO_MERGE` | `GATE_PASSED` | Every gate rule in section 5 holds | Notify |
 | T16 | `FINAL_VERIFICATION` → `STALE` | `REFS_MOVED` | Source or base differs from its pin | Notify |
-| T17 | `READY_TO_MERGE` → `COMPLETED` | `RESULT_APPLIED`, `RESULT_ACCEPTED` | Apply verified, or the user accepts without applying | Release lease |
+| T17 | `READY_TO_MERGE` → `COMPLETED` | `RESULT_APPLIED`, `RESULT_ACCEPTED` | Apply verified, or the user accepts without applying | |
 | T18 | `READY_TO_MERGE` → `STALE` | `REFS_MOVED` | As T16 | Notify |
 | T19 | any work state → `AWAITING_HUMAN_INPUT` | `QUESTION_RAISED` | Question rows stored in the same transaction | Notify |
 | T20 | `AWAITING_HUMAN_INPUT` → `resume_state` | `QUESTIONS_ANSWERED` | No blocking question is open | New attempt with the answers |
@@ -80,7 +81,8 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 | T29 | `BLOCKED` → `resume_state` | `REMEDY_APPLIED` | The remedy addresses the stored reason | New attempt |
 | T30 | `STALE` → `resume_state` | `REFS_RESTORED` | Refs equal their pins again | Re-evaluate gate |
 | T31 | any non-terminal state → `FAILED` | `UNRECOVERABLE_ERROR` | Reconciliation or invariants failed | Keep worktree; notify |
-| T32 | any non-terminal state → `CANCELLED` | `CANCEL_REQUESTED` | | Stop children; keep worktree; release lease |
+| T32 | any non-terminal state → `CANCELLED` | `CANCEL_REQUESTED` | | Stop children; keep worktree |
+| T33 | `IMPLEMENTING` → `PLANNING` | `PLAN_INFEASIBLE` | First time in this iteration | New planner attempt with the implementer's reasons |
 
 For `STALE` jobs the usual path is `reviewloop start --supersedes <job>`: a new job against the new commits, with the old one moved to `CANCELLED` and linked. There is no automatic rebase.
 
@@ -94,12 +96,14 @@ New commits on the source branch **during** a job are normal, because the develo
 | `OSCILLATION`, `BROAD_EDIT` | Give guidance and retry, or cancel |
 | `AUTH_MODE_MISMATCH`, `NOT_AUTHENTICATED`, `AUTH_AMBIGUOUS` | Fix the login outside ReviewLoop, then resume |
 | `PAID_OVERAGE_DETECTED` | Allow overage for this job explicitly, or wait |
-| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, or cancel |
+| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, retry with the same one, or cancel |
 | `CAPABILITY_MISSING`, `SANDBOX_UNAVAILABLE` | Install the missing piece, then resume |
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
-| `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix configuration, then resume |
+| `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
 | `POLICY_VIOLATION`, `APPROVAL_DENIED` | Inspect, then retry or cancel |
 | `AMBIGUOUS_STATE` | Choose to keep or discard the partial work |
+
+A job's configuration is frozen, so changed configuration needs a new job. A remedy is accepted only if it fits the stored reason, and a raised limit must be higher than before.
 
 ## 3. Pause, cancel and crash behavior
 
