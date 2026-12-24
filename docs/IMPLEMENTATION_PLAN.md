@@ -50,6 +50,8 @@ Detailed plan: [plans/PHASE_2.md](plans/PHASE_2.md). It splits these tasks into 
 
 Goal: real adapters. Depends on: open items R1 to R9 and the user's Mac.
 
+Detailed plan: [plans/PHASE_3.md](plans/PHASE_3.md).
+
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
 | 3.1 Security base | `packages/security/src/{env,redact,paths,process}.ts` | Allowlist, token formats, traversal, symlinks, process-group kill | M | `feat(security): add environment, path and process controls` |

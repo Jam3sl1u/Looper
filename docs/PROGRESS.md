@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 2, deterministic engine, is built and waits for review. Phase 3, real providers, is next.
+**Current phase:** 3, provider integration. [Planned](plans/PHASE_3.md), being built on top of Phase 2, which waits for review in [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3).
 
 The whole loop runs, but only in tests: agents, Git and checks are **simulated**. Nothing can review a real branch yet, and no provider has been called.
 
@@ -87,7 +87,7 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
-| 2026-12-24 | Finish Phase 2 before Phase 3, each with its own pull request |
+| 2026-12-24 | Phase 2 was not finished or merged as believed: finish it first, then build Phase 3 in a pull request on top of it |
 
 ## Open
 
@@ -99,4 +99,4 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 
 ## Next
 
-Review of Phase 2, then Phase 3: Codex and Claude adapters.
+The commits listed in [the Phase 3 plan, section 12](plans/PHASE_3.md#12-branches-commits-and-progress).
