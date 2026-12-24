@@ -3,6 +3,7 @@ import type { AgentRole, JobState } from '@reviewloop/contracts';
 import { createEngine, type Engine, type EngineDeps, type JobRecord } from '@reviewloop/core';
 import { createFakeProvider, type FakeProvider } from '@reviewloop/provider-fake';
 import type { Storage } from '@reviewloop/storage';
+import { createRedactor } from '@reviewloop/security';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 import { type Behavior, goodAgents } from './agents.js';
@@ -72,6 +73,7 @@ export function createHarness({
         checks: checks.runner,
         providers: { codex: provider, claude: provider },
         prompts: createPromptRenderer({ token: () => `code${++codes}` }),
+        redactor: createRedactor({ TEST_SECRET: 'hunter2hunter2' }),
         clock: world.clock,
         ids: world.ids,
         engineId: `engine-${++engines}`,

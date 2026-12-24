@@ -62,6 +62,8 @@ export interface AttemptRepository {
     process: { pid: number; processStartedAt: string } | null,
     at: number,
   ): AttemptRecord;
+  /** Possible in every status, because a stopped run has said something too. */
+  setTranscript(id: string, sha256: string): void;
   /** PREPARED or RUNNING to a final status. */
   finish(id: string, result: AttemptResult, at: number): AttemptRecord;
 }

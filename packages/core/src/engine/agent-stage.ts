@@ -17,6 +17,7 @@ import { type RunContext, StageStop, Superseded } from './types.js';
 
 export const MAX_REPAIRS = 2;
 const MAX_ERRORS = 30;
+export const MAX_TRANSCRIPT_CHARS = 1_000_000;
 
 export interface AgentTask<T, R> {
   readonly stage: Stage;
@@ -78,6 +79,9 @@ class RunMonitor {
   readonly usage: UsageRecord[] = [];
   readonly sessions = new Set<string>();
   violation: ProviderError | null = null;
+  readonly #said: string[] = [];
+  #length = 0;
+  #cut = false;
   readonly #abort = new AbortController();
 
   constructor(
@@ -93,16 +97,32 @@ class RunMonitor {
     if (event.kind === 'session') {
       this.sessionId = event.sessionId;
       this.sessions.add(event.sessionId);
-    } else if (event.kind === 'usage') this.usage.push(event.usage);
+    } else if (event.kind === 'message') this.#note(event.text);
+    else if (event.kind === 'tool') this.#note(`[${event.name}] ${event.summary}`);
+    else if (event.kind === 'warning') this.#note(`[warning] ${event.message}`);
+    else if (event.kind === 'usage') this.usage.push(event.usage);
     else if (event.kind === 'servedModel') {
       this.servedModel = event.model;
       if (event.model !== this.model) {
         this.#stop('MODEL_SUBSTITUTED', `${event.model} answered instead of ${this.model}`);
       }
-    } else if (event.kind === 'rateLimit' && event.usingPaidOverage && !this.allowPaidOverage) {
+    } else if (event.usingPaidOverage && !this.allowPaidOverage) {
       this.#stop('PAID_OVERAGE_DETECTED', 'the provider started to charge beyond the plan');
     }
   };
+
+  /** What the agent said and did. Null if that is nothing. */
+  transcript(): { readonly text: string; readonly truncated: boolean } | null {
+    return this.#said.length === 0 ? null : { text: this.#said.join('\n\n'), truncated: this.#cut };
+  }
+
+  #note(text: string): void {
+    const room = MAX_TRANSCRIPT_CHARS - this.#length;
+    if (text.length > room) this.#cut = true;
+    if (room <= 0) return;
+    this.#said.push(text.slice(0, room));
+    this.#length += text.length;
+  }
 
   #stop(kind: ProviderError['kind'], message: string): void {
     this.violation ??= new ProviderError(kind, message);
@@ -171,7 +191,18 @@ export async function runAgent<T, R>(
   const monitor = new RunMonitor(agent.model, allowPaidOverage);
   /** Whatever the outcome: a run that failed or was stopped has still used something. */
   const recordUse = (): void => {
+    const transcript = monitor.transcript();
+    const transcriptSha256 =
+      transcript &&
+      store.artifacts.put({
+        content: context.redactor.redact(transcript.text),
+        kind: 'transcript',
+        truncated: transcript.truncated,
+        redacted: true,
+        createdAt: clock.now(),
+      });
     store.tx(() => {
+      if (transcriptSha256) store.attempts.setTranscript(attempt.id, transcriptSha256);
       for (const externalId of monitor.sessions) {
         store.agentRuns.addSession({
           id: ids.next('session'),

@@ -96,7 +96,7 @@ There is no telemetry. ReviewLoop itself contacts no other service.
 
 - Provider tokens are never read, copied, logged or stored.
 - The API token is stored with mode `0600`, compared in constant time, replaced on each daemon start, and never placed in a URL, log or command line.
-- Redaction runs before storage. It covers known token formats, private keys, `Authorization` headers and values of secret-looking environment variables. It is best effort and will miss unknown formats.
+- Redaction runs before agent transcripts, provider errors and check logs are stored or shown. Prompts and reports are stored as they were exchanged, in the private data directory, and marked as not redacted. Redaction covers known token formats, private keys, `Authorization` headers and values of secret-looking environment variables. It is best effort and will miss unknown formats.
 - Tracked files that look like secrets produce a warning before the first provider call.
 
 ## Approvals

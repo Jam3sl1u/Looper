@@ -72,6 +72,7 @@ CREATE TABLE stage_attempts (
   provider TEXT, requested_model TEXT, served_model TEXT, effort TEXT, auth_mode TEXT,
   pid INTEGER, process_started_at TEXT,
   error_code TEXT, error_detail TEXT,
+  transcript_sha256 TEXT REFERENCES artifacts(sha256),
   created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER,
   UNIQUE (job_id, stage, ordinal)
 ) STRICT;
