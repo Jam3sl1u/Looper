@@ -2,7 +2,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { ProviderCapabilities, ProviderHealth } from '@reviewloop/contracts';
 import { Effort } from '@reviewloop/contracts';
 import { ProviderError } from '@reviewloop/core/ports';
-import { execFile } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { z } from 'zod';
 import { ISOLATION } from './settings.js';
 
@@ -20,6 +20,7 @@ const AuthStatus = z.object({
   authMethod: z.string().optional(),
   apiProvider: z.string().optional(),
 });
+const KILL_AFTER_MS = 3000;
 type Problems = ProviderHealth['problems'];
 type Login = Pick<ProviderHealth, 'login' | 'billingMode'> & { readonly problems: Problems };
 
@@ -64,6 +65,16 @@ function ask(
   });
 }
 
+/** Asks first: Claude may be writing its settings, which are also the user's. */
+async function end(child: ChildProcess | undefined): Promise<void> {
+  if (child?.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  const ended = new Promise((resolve) => child.once('exit', resolve));
+  child.kill('SIGTERM');
+  const force = setTimeout(() => child.kill('SIGKILL'), KILL_AFTER_MS);
+  await ended;
+  clearTimeout(force);
+}
+
 /** Starts Claude without a prompt, so that no model is called, and asks for the models. */
 async function listModels(
   program: string,
@@ -72,6 +83,7 @@ async function listModels(
   signal: AbortSignal,
 ): Promise<ProviderHealth['models']> {
   const abortController = new AbortController();
+  let child: ChildProcess | undefined;
   const stop = (): void => {
     abortController.abort();
   };
@@ -93,6 +105,15 @@ async function listModels(
         tools: [],
         persistSession: false,
         pathToClaudeCodeExecutable: program,
+        spawnClaudeCodeProcess: ({ command, args, cwd: directory, env: complete }) => {
+          const started = spawn(command, args, {
+            cwd: directory,
+            env: complete,
+            stdio: ['pipe', 'pipe', 'ignore'],
+          });
+          child = started;
+          return started;
+        },
       },
     });
     const models = await session.supportedModels();
@@ -112,6 +133,7 @@ async function listModels(
   } finally {
     signal.removeEventListener('abort', stop);
     stop();
+    await end(child);
   }
 }
 

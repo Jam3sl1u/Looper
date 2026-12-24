@@ -122,6 +122,7 @@ else if (args[0] === 'auth') {
     } else if (message.type === 'control_request') {
       const { request, request_id } = message;
       if (request.subtype === 'initialize') {
+        if (plan.recordPid) writeFileSync(`${planFile}.pid`, `${process.pid}`);
         hookId = request.hooks?.PreToolUse?.[0]?.hookCallbackIds?.[0];
         system = request.systemPrompt;
       }

@@ -7,7 +7,7 @@ const PLAN = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty
 const never = new AbortController().signal;
 
 function check(plan: object = {}, configured: BillingMode = 'subscription', signal = never) {
-  const { program, calls } = makeClaudeProgram(plan);
+  const { program, calls, lastPid } = makeClaudeProgram(plan);
   const adapter = createClaudeAdapter({
     env: { PATH: process.env['PATH'], HOME: '/home/ada' },
     sandbox: makeOpenSandbox(),
@@ -15,7 +15,7 @@ function check(plan: object = {}, configured: BillingMode = 'subscription', sign
     now: () => 7,
     program,
   });
-  return { health: adapter.checkHealth(configured, signal), calls };
+  return { health: adapter.checkHealth(configured, signal), calls, lastPid };
 }
 
 describe('checkHealth', () => {
@@ -35,6 +35,12 @@ describe('checkHealth', () => {
       checkedAt: 7,
     });
     expect(calls()).toEqual([]);
+  });
+
+  it('leaves no process behind', async () => {
+    const { health, lastPid } = check({ recordPid: true });
+    await health;
+    expect(() => process.kill(lastPid(), 0)).toThrow('ESRCH');
   });
 
   it('asks for nothing more when nobody is logged in', async () => {

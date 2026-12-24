@@ -25,6 +25,8 @@ export interface ClaudePlan {
   /** What `auth status` says. */
   readonly auth?: unknown;
   readonly models?: readonly string[];
+  /** Needed for `lastPid`. */
+  readonly recordPid?: boolean;
   /** Changes the answer to the first request of the SDK. */
   readonly initialize?: object;
   /** One for each run. The last one repeats. */
@@ -52,6 +54,8 @@ export function makeClaudeProgram(plan: ClaudePlan = {}) {
   return {
     program,
     root,
+    /** The process that was started last. Needs `recordPid`. */
+    lastPid: () => Number(readFileSync(`${file}.pid`, 'utf8')),
     /** Decides what every run from now on does. */
     setRun(run: ClaudeRun): void {
       writeFileSync(file, JSON.stringify({ ...plan, runs: [run] }));
