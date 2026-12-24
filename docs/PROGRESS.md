@@ -1,8 +1,8 @@
 # Progress
 
-**Current phase:** 2, deterministic engine. [Planned](plans/PHASE_2.md), being built.
+**Current phase:** 2, deterministic engine, is built and waits for review. Phase 3, real providers, is next.
 
-Nothing can review a branch yet, and no provider has been called.
+The whole loop runs, but only in tests: agents, Git and checks are **simulated**. Nothing can review a real branch yet, and no provider has been called.
 
 ## Completed
 
@@ -40,6 +40,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-24 | 2.6 Recovery of interrupted jobs (C1–C8 on simulated Git) | `a7052af` |
 | 2026-12-24 | 2.7 Mocked loop, end to end (S01–S05, S13, failures) | `97bd315` |
 | 2026-12-24 | 2.7 Crash and restart at every step of two scenarios | `a9abb88` |
+| 2026-12-24 | 2.6 Tests for two commit guards, found missing by breaking the code on purpose | `05dd6e1` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -57,6 +58,26 @@ All tests are unit tests or integration tests against real SQLite, real files an
 
 Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.md#3-corrections-to-the-phase-0-design). One more was found while building: the newest event of each job must survive retention, because `job_seq` continues from it.
 
+## Phase 2 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux, Node 22.24 | Passed at `a9abb88`: 627 tests, 1 skipped. Three tests were added after that |
+| CI on Linux and macOS | See the checks on the pull request |
+| Failure scenarios | None of the 18 reaches `READY_TO_MERGE` |
+| Crash sweep | Two scenarios, crashed before and after every write transaction and every call to Git, a check or a provider, then restarted. Every run ends the same, without a duplicate |
+| Broken on purpose | Eight bugs, in the gate, the commit, the order of report and checkpoint, matching and read-only enforcement. Six were caught. The other two (attempt and lease check in the commit) were hidden by other guards and now have their own tests |
+
+What is real: SQLite, configuration, prompts, files in the worktree. What is simulated: agents (scripts that read the files and the prompt), Git (commits and refs in memory), checks and their sandbox, and the end of the process (an engine that stops at a given point, not a killed process).
+
+Not in this phase, as planned: granting approvals, automatic retry and waiting for a limit to reset, `BROAD_EDIT`, oscillation and time limits, remedies other than `RETRY` and `RAISE_LIMIT`.
+
+Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-corrections-to-the-design). Found while building:
+
+- A final review that required changes may be repeated on the same content, for example after its findings were rejected. Only a passed one is unique.
+- Refs of the user's repository are not compared after each agent run, because the user may commit meanwhile. The final gate compares the two pinned ones.
+- A change outside the plan is committed to the job's own branch before the user is asked, so that waiting cannot lose it.
+
 ## User decisions
 
 | Date | Decision |
@@ -66,6 +87,7 @@ Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
+| 2026-12-24 | Finish Phase 2 before Phase 3, each with its own pull request |
 
 ## Open
 
@@ -77,4 +99,4 @@ Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.
 
 ## Next
 
-The commits listed in [the Phase 2 plan, section 9](plans/PHASE_2.md#9-branches-commits-and-progress).
+Review of Phase 2, then Phase 3: Codex and Claude adapters.
