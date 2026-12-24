@@ -64,6 +64,15 @@ async function capture(
       applyEvent(context, current, { type: 'APPROVAL_REQUIRED', approvalId }, end);
       return;
     }
+    if (!attempt) {
+      store.events.append({
+        jobId: job.id,
+        type: 'CHECKPOINT_ADOPTED',
+        attemptId: implementation.attemptId,
+        payload: { commit: head },
+        at: clock.now(),
+      });
+    }
     const checkpointId = ids.next('checkpoint');
     const { attemptId, report } = implementation;
     store.checkpoints.insert({
