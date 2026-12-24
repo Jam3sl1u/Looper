@@ -74,7 +74,7 @@ Claude also needs its own config directory and login. The path hook stops the *a
 
 | | macOS (primary) | Linux |
 |---|---|---|
-| Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
+| Mechanism | Seatbelt through `sandbox-exec` | bubblewrap. Also needs `socat` and `ripgrep` |
 | Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap` and `socat`, with user namespaces allowed |
 | Tested by us | Tests exist, not run yet | Yes (`packages/security/test/sandbox.test.ts`) |
 | Codex's own sandbox | Not yet | Our profile blocked writes, network and outside reads |

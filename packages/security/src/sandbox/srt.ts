@@ -10,7 +10,7 @@ import {
 } from './runner.js';
 
 const LINUX_REMEDY =
-  'Install bubblewrap and socat (on Ubuntu: sudo apt install bubblewrap socat) and allow unprivileged user namespaces';
+  'Install bubblewrap, socat and ripgrep (on Ubuntu: sudo apt install bubblewrap socat ripgrep) and allow unprivileged user namespaces';
 
 /** Taken literally, so that a path with a `*` in it is no pattern. */
 const literal = (paths: readonly string[]) =>

@@ -27,7 +27,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 
 ## Development
 
-Needs Node.js 22.13+ or 24, Git, and pnpm 10.28.0:
+Needs Node.js 22.13+ or 24, Git, and pnpm 10.28.0. On Linux the sandbox also needs `bubblewrap`, `socat` and `ripgrep`.
 
 ```bash
 npm install --global pnpm@10.28.0

@@ -35,7 +35,7 @@ jobs:
       - name: Install the sandbox
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install --yes bubblewrap socat
+          sudo apt-get update && sudo apt-get install --yes bubblewrap socat ripgrep
           # Ubuntu 24.04 blocks user namespaces for programs without an AppArmor profile.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Install the pinned pnpm
@@ -43,6 +43,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Real provider programs, local server, dummy key
+        # Shows its own result even if something above failed.
+        if: ${{ !cancelled() }}
         run: pnpm test:contract
       - name: Working tree is unchanged
         run: test -z "$(git status --porcelain)"
