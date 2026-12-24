@@ -42,5 +42,7 @@ jobs:
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Real provider programs, local server, dummy key
+        run: pnpm test:contract
       - name: Working tree is unchanged
         run: test -z "$(git status --porcelain)"
