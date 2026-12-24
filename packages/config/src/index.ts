@@ -5,3 +5,11 @@ export { type AppPaths, resolveAppPaths } from './paths.js';
 export { listProfiles, type ProfileDirs, type ProfileListing } from './profiles.js';
 export type { Check, EffectiveConfig, SetupCommand } from './schema.js';
 export type { CommandProposal, ConfigNotice } from './trust.js';
+export { loadPrompts, type PromptFile, type PromptSet } from './prompts/load.js';
+export {
+  createPromptRenderer,
+  MAX_SECTION_BYTES,
+  type PromptRequest,
+  shorten,
+} from './prompts/render.js';
+export { PROMPT_VARIABLES, type PromptVariables } from './prompts/template.js';

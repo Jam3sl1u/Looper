@@ -5,7 +5,9 @@ export type ConfigErrorCode =
   | 'INVALID_CONFIG'
   | 'INVALID_NAME'
   | 'PROFILE_NOT_FOUND'
-  | 'PROFILE_SHADOWED';
+  | 'PROFILE_SHADOWED'
+  | 'PROMPT_NOT_FOUND'
+  | 'INVALID_PROMPT';
 
 export interface ConfigIssue {
   /** File path, or a label such as "flags". */
