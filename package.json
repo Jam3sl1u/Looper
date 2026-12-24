@@ -23,6 +23,7 @@
     "@reviewloop/config": "workspace:*",
     "@reviewloop/contracts": "workspace:*",
     "@reviewloop/core": "workspace:*",
+    "@reviewloop/provider-codex": "workspace:*",
     "@reviewloop/provider-fake": "workspace:*",
     "@reviewloop/security": "workspace:*",
     "@reviewloop/storage": "workspace:*",

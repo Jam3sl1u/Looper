@@ -675,7 +675,7 @@ export interface ProviderAdapter {
   readonly id: 'codex' | 'claude' | 'fake';
   capabilities(): ProviderCapabilities;
   /** No model call. Reports login mode, never credentials. */
-  checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
+  checkHealth(configured: BillingMode, signal: AbortSignal): Promise<ProviderHealth>;
   run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
 

@@ -92,7 +92,7 @@ describe('fake provider', () => {
   it('is healthy by default and never claims to be a real provider', async () => {
     const { signal } = new AbortController();
     const provider = createFakeProvider({ script: () => answer(1) });
-    expect(await provider.checkHealth(signal)).toMatchObject({
+    expect(await provider.checkHealth('subscription', signal)).toMatchObject({
       provider: 'fake',
       login: 'LOGGED_IN',
     });
@@ -100,6 +100,6 @@ describe('fake provider', () => {
       script: () => answer(1),
       health: () => ({ login: 'LOGGED_OUT' }),
     });
-    expect((await broken.checkHealth(signal)).login).toBe('LOGGED_OUT');
+    expect((await broken.checkHealth('subscription', signal)).login).toBe('LOGGED_OUT');
   });
 });

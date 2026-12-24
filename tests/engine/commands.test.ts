@@ -72,8 +72,8 @@ async function interruptIn(stage: string, act: (h: Harness) => void): Promise<Ha
     return result;
   };
   const health = h.provider.checkHealth.bind(h.provider);
-  h.provider.checkHealth = async (signal) => {
-    const report = await health(signal);
+  h.provider.checkHealth = async (configured, signal) => {
+    const report = await health(configured, signal);
     at(h);
     return report;
   };

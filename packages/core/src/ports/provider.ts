@@ -43,8 +43,11 @@ export interface AgentRunResult {
 export interface ProviderAdapter {
   readonly id: ProviderId;
   capabilities(): ProviderCapabilities;
-  /** Makes no model call. Reports the login mode, never credentials. */
-  checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
+  /**
+   * Says how a run would be billed with the configured mode. Makes no model call, and never
+   * reports credentials.
+   */
+  checkHealth(configured: BillingMode, signal: AbortSignal): Promise<ProviderHealth>;
   /**
    * Runs one agent to its end. Session, served model and usage arrive as events, so that a run
    * that fails reports them too. Every failure is a `ProviderError`. When it returns or throws, also
@@ -52,6 +55,13 @@ export interface ProviderAdapter {
    */
   run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
+
+/** What to tell an agent whose answer had errors. */
+export const correctionRequest = (errors: readonly string[]): string =>
+  [
+    'Your last answer was rejected. Correct these problems and answer again, completely:',
+    ...errors.map((error) => `- ${error}`),
+  ].join('\n');
 
 export class ProviderError extends Error {
   override readonly name = 'ProviderError';

@@ -4,6 +4,7 @@ import { healthProblem } from '../billing.js';
 import {
   type AgentRunRequest,
   type AttemptRecord,
+  correctionRequest,
   type ProviderAdapter,
   ProviderError,
   type Snapshot,
@@ -62,7 +63,7 @@ export async function checkProvider(
     config.timeouts.healthProbe,
     signal,
     `the health check of ${provider}`,
-    (limited) => adapter.checkHealth(limited),
+    (limited) => adapter.checkHealth(billingMode, limited),
   );
   const problem = healthProblem(health, { billingMode, model, effort });
   if (problem) throw new StageStop(problem.reason, problem.detail);
@@ -129,12 +130,6 @@ class RunMonitor {
     this.#abort.abort();
   }
 }
-
-const rejection = (problems: readonly string[]): string =>
-  [
-    'Your last answer was rejected. Correct these problems and answer again, completely:',
-    ...problems.map((problem) => `- ${problem}`),
-  ].join('\n');
 
 /**
  * Runs one agent: checks the provider, runs it, validates the report, asks for corrections and
@@ -270,7 +265,7 @@ export async function runAgent<T, R>(
           ? { ...request, repair: { sessionId: monitor.sessionId, errors: problems } }
           : {
               ...request,
-              prompt: { ...prompt, task: `${prompt.task}\n\n${rejection(problems)}` },
+              prompt: { ...prompt, task: `${prompt.task}\n\n${correctionRequest(problems)}` },
             };
     }
   };

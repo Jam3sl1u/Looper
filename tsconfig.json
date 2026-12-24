@@ -10,6 +10,7 @@
     { "path": "packages/contracts" },
     { "path": "packages/core" },
     { "path": "packages/config" },
+    { "path": "packages/provider-codex" },
     { "path": "packages/provider-fake" },
     { "path": "packages/security" },
     { "path": "packages/storage" }

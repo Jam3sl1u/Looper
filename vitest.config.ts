@@ -17,7 +17,8 @@ export default defineConfig({
   },
   test: {
     include: ['packages/*/test/**/*.test.ts', 'tests/**/*.test.ts'],
-    // Live provider tests get their own opt-in command in Phase 3.
-    exclude: ['**/node_modules/**', 'tests/live/**'],
+    exclude: ['**/node_modules/**', 'tests/live/**', 'tests/contract/**'],
+    // No test here may start a real provider program. The other two levels lift this.
+    env: { REVIEWLOOP_NO_PROVIDERS: '1' },
   },
 });
