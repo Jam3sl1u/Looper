@@ -33,13 +33,20 @@ export function makeWorld(): World {
   };
 }
 
+const configs = new Map<string, FrozenJobConfig>();
+
 /** The real configuration and the real prompts, with the user's settings on top. */
 export function makeConfig(settings = 'checks: [{ name: test, argv: [test] }]'): FrozenJobConfig {
+  const known = configs.get(settings);
+  if (known) return known;
   const configDir = makeTmpDir();
   mkdirSync(configDir, { recursive: true });
   writeFileSync(join(configDir, 'config.yaml'), `version: 1\n${settings}\n`);
   const resolved = loadConfig({ configDir });
-  return freezeJobConfig(resolved, loadPrompts({ configDir, agents: resolved.config.agents }));
+  const prompts = loadPrompts({ configDir, agents: resolved.config.agents });
+  const config = freezeJobConfig(resolved, prompts);
+  configs.set(settings, config);
+  return config;
 }
 
 /** A repository whose user accepted the data notice, and what it takes to start a job on it. */
