@@ -37,6 +37,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-24 | 2.6 Agent stages: health, prompt, validation, repair | `9156418` |
 | 2026-12-24 | 2.6 Review and remediation loop on simulated Git and agents | `f01a2e0` |
 | 2026-12-24 | 2.6 Questions, answers, pause, resume, cancel, accept | `7b71553` |
+| 2026-12-24 | 2.6 Recovery of interrupted jobs (C1–C8 on simulated Git) | `a7052af` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
