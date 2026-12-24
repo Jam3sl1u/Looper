@@ -257,6 +257,8 @@ export interface QuestionRepository {
   insert(question: Omit<QuestionRecord, 'status' | 'answer'>): QuestionRecord;
   get(id: string): QuestionRecord | undefined;
   listByJob(jobId: string): QuestionRecord[];
+  /** Closes an open question that a stricter one on the same topic replaces. */
+  withdraw(id: string): void;
   /** Fails with VERSION_CONFLICT if the question is no longer open. */
   answer(answer: Answer): QuestionRecord;
 }

@@ -50,7 +50,7 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 
 | ID | From → To | Event | Precondition | Effects after commit |
 |---|---|---|---|---|
-| T01 | `QUEUED` → `INITIALIZING` | `JOB_CLAIMED` | Free concurrency slot; repository lease acquired | Resolve refs, pin commits, freeze config and prompts |
+| T01 | `QUEUED` → `INITIALIZING` | `JOB_CLAIMED` | Free concurrency slot; leases acquired | Resolve refs, pin commits |
 | T02 | `INITIALIZING` → `AUTHENTICATING` | `JOB_INITIALIZED` | Pins and config hash stored; disclosure accepted for this repository | Probe both providers |
 | T03 | `AUTHENTICATING` → `PREPARING_WORKTREE` | `AUTH_VERIFIED` | Auth modes match; models and efforts available | Create branch and worktree |
 | T04 | `PREPARING_WORKTREE` → `BASELINE_VALIDATION` | `WORKTREE_READY` | Worktree HEAD equals pinned source and is clean | Run setup, then checks |
@@ -217,7 +217,7 @@ Waivers name one check, one job and one failure signature, with a reason. They c
 
 - **Transactions.** State, event and outbox change together. Updates use `WHERE id = ? AND version = ?`; zero rows changed means another writer won, and the caller reloads.
 - **Events.** `events.seq` is a global increasing integer. `job_seq` is gapless per job.
-- **Leases.** One lease per repository and one per worktree, 60 seconds, renewed every 20. The lease `epoch` increases on each acquisition, and writes carry it, so a stale holder cannot commit.
+- **Leases.** One lease per repository and one per worktree, 60 seconds, renewed every 20. They are held only while the engine works on the job, so a job that waits for an answer blocks nobody. The lease `epoch` increases on each acquisition, and writes carry it, so a stale holder cannot commit.
 - **Idempotency.** Mutating API calls accept `Idempotency-Key`. Same key and body replays the stored response; same key and different body is a conflict. Kept 24 hours.
 - **Retries.** Only errors classed `TRANSIENT` retry automatically: 3 tries, exponential backoff from 2 to 60 seconds with jitter. Each is a new attempt.
 

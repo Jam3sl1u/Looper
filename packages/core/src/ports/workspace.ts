@@ -36,8 +36,6 @@ export interface Snapshot {
   readonly headTree: string;
   /** Tree of the working files, new ones included and ignored ones left out. */
   readonly tree: string;
-  /** Changes when any ref of the repository changes, HEAD included. */
-  readonly refsDigest: string;
   /** Parent of HEAD, and the attempt named in its trailer, if it is a checkpoint. */
   readonly parent: string | null;
   readonly attemptId: string | null;

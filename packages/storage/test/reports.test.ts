@@ -284,7 +284,15 @@ describe('questions', () => {
     const first = ask(t);
     expect(() => ask(t)).toThrow(/UNIQUE/);
     t.storage.tx(() => t.storage.questions.answer(answerTo(t, first.id)));
+    const second = ask(t);
+    expect(second.status).toBe('OPEN');
+    t.storage.questions.withdraw(second.id);
     expect(ask(t).status).toBe('OPEN');
+    expect(
+      codeOf(() => {
+        t.storage.questions.withdraw(second.id);
+      }),
+    ).toBe('VERSION_CONFLICT');
   });
 });
 

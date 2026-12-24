@@ -17,6 +17,9 @@ export function createQuestionRepository(db: Db): QuestionRepository {
   const close = db.prepare(
     "UPDATE questions SET status = 'ANSWERED' WHERE id = ? AND status = 'OPEN' RETURNING *",
   );
+  const withdraw = db.prepare(
+    "UPDATE questions SET status = 'WITHDRAWN' WHERE id = ? AND status = 'OPEN'",
+  );
   const insertAnswer = db.prepare(
     `INSERT INTO answers (id, question_id, choice_id, text, actor, client, created_at)
      VALUES (@id, @questionId, @choiceId, @text, @actor, @client, @createdAt)`,
@@ -44,6 +47,11 @@ export function createQuestionRepository(db: Db): QuestionRepository {
       return row === undefined ? undefined : toQuestion(row);
     },
     listByJob: (jobId) => byJob.all(jobId).map(toQuestion),
+    withdraw(id) {
+      if (withdraw.run(id).changes === 0) {
+        throw new StorageError('VERSION_CONFLICT', `question ${id} is not open`);
+      }
+    },
     answer(answer) {
       requireTx(db, 'questions.answer');
       const row = close.get(answer.questionId);

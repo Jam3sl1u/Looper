@@ -12,11 +12,10 @@ export interface CheckCommand {
 export interface CheckRunRequest {
   readonly kind: ValidationRunKind;
   readonly workspace: string;
-  readonly commands: readonly CheckCommand[];
+  readonly command: CheckCommand;
 }
 
 export interface CheckOutput {
-  readonly name: string;
   /** ERROR means that the command could not run at all, which is no statement about the code. */
   readonly outcome: CheckOutcome;
   readonly exitCode: number | null;
@@ -39,8 +38,8 @@ export interface CheckRunner {
   /** Name of the sandbox, recorded with every run. */
   readonly sandbox: string;
   /**
-   * Runs the commands in order and returns a result for each. A setup run stops at the first
-   * failure and reports the rest as SKIPPED. No process may be left when it returns or throws.
+   * Runs one command to its end, at most for `timeoutMs`. It throws only when the sandbox is not
+   * available or the signal is aborted. No process may be left when it returns or throws.
    */
-  run(request: CheckRunRequest, signal: AbortSignal): Promise<CheckOutput[]>;
+  run(request: CheckRunRequest, signal: AbortSignal): Promise<CheckOutput>;
 }
