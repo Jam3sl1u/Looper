@@ -56,10 +56,15 @@ pnpm reviewloop doctor
 | `packages/config` | Loads and merges configuration, applies trust rules |
 | `packages/core` | The engine: states, rules, readiness gate, stages, scheduler |
 | `packages/storage` | SQLite database and artifact files |
+| `packages/security` | Sandbox, child environments, redaction, path rules, process control |
+| `packages/provider-codex`, `packages/provider-claude` | Adapters for the two SDKs |
+| `packages/runtime` | Puts the parts together. Contains the doctor |
 | `packages/provider-fake` | Scripted agents for tests |
 | `config/` | Built-in defaults and profiles |
 | `prompts/` | Built-in prompts, one per role |
 | `tests/engine`, `tests/e2e` | Stages, commands, recovery, and whole jobs |
+| `tests/contract` | Real provider programs against a local server (`pnpm test:contract`) |
+| `tests/live` | Small runs with your own logins (`pnpm test:live`). Uses your plan, asks first |
 | `tests/support` | Simulated agents, Git and checks, clock and IDs for tests |
 
 [ARCHITECTURE.md](docs/ARCHITECTURE.md#packages) lists which package may import which. The build fails on any other import.
