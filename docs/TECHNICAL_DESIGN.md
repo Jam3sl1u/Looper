@@ -96,7 +96,7 @@ New commits on the source branch **during** a job are normal, because the develo
 | `OSCILLATION`, `BROAD_EDIT` | Give guidance and retry, or cancel |
 | `AUTH_MODE_MISMATCH`, `NOT_AUTHENTICATED`, `AUTH_AMBIGUOUS` | Fix the login outside ReviewLoop, then resume |
 | `PAID_OVERAGE_DETECTED` | Allow overage for this job explicitly, or wait |
-| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, retry with the same one, or cancel |
+| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Retry with the same model, or start a new job with another one. A job keeps its configuration, because every result is tied to it |
 | `CAPABILITY_MISSING`, `SANDBOX_UNAVAILABLE` | Install the missing piece, then resume |
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
 | `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
@@ -697,6 +697,7 @@ export interface AgentRunRequest {
   prompt: { system: string; task: string };
   outputSchema: Record<string, unknown>; // JSON Schema
   billingMode: 'subscription' | 'apiKey';
+  allowPaidOverage: boolean; // only after the user allowed it for this job
   repair?: { sessionId: string; errors: string[] };
   onSpawn(process: { pid: number; startedAt: string } | null): void; // null: no process
 }
@@ -708,7 +709,8 @@ export interface AgentRunResult {
 export type ProviderErrorKind =
   | 'NOT_AUTHENTICATED' | 'AUTH_MODE_MISMATCH' | 'PAID_OVERAGE_DETECTED' | 'RATE_LIMITED'
   | 'MODEL_UNAVAILABLE' | 'EFFORT_UNSUPPORTED' | 'MODEL_SUBSTITUTED' | 'PROVIDER_REFUSED'
-  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING' | 'PROVIDER_ERROR';
+  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING'
+  | 'SANDBOX_UNAVAILABLE' | 'POLICY_VIOLATION' | 'PROVIDER_ERROR';
 ```
 
 Session, served model and usage arrive as events, so that a run that fails reports them too. Every failure is a `ProviderError` with a `kind` and, for a limit, `resetsAt`. Unknown errors map to `PROVIDER_ERROR`, which does not retry.

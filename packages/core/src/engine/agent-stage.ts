@@ -9,6 +9,7 @@ import {
   type Snapshot,
   type UntrustedSection,
 } from '../ports/index.js';
+import { overageAllowed } from './approvals.js';
 import { beginAttempt } from './attempts.js';
 import { inRun } from './commit.js';
 import { TimeoutError, withTimeout } from './timeout.js';
@@ -79,7 +80,10 @@ class RunMonitor {
   violation: ProviderError | null = null;
   readonly #abort = new AbortController();
 
-  constructor(private readonly model: string) {}
+  constructor(
+    private readonly model: string,
+    private readonly allowPaidOverage: boolean,
+  ) {}
 
   get signal(): AbortSignal {
     return this.#abort.signal;
@@ -95,7 +99,7 @@ class RunMonitor {
       if (event.model !== this.model) {
         this.#stop('MODEL_SUBSTITUTED', `${event.model} answered instead of ${this.model}`);
       }
-    } else if (event.kind === 'rateLimit' && event.usingPaidOverage === true) {
+    } else if (event.kind === 'rateLimit' && event.usingPaidOverage && !this.allowPaidOverage) {
       this.#stop('PAID_OVERAGE_DETECTED', 'the provider started to charge beyond the plan');
     }
   };
@@ -163,7 +167,8 @@ export async function runAgent<T, R>(
     authMode: config.providers[agent.provider]?.billingMode ?? null,
   });
 
-  const monitor = new RunMonitor(agent.model);
+  const allowPaidOverage = overageAllowed(context, job);
+  const monitor = new RunMonitor(agent.model, allowPaidOverage);
   /** Whatever the outcome: a run that failed or was stopped has still used something. */
   const recordUse = (): void => {
     store.tx(() => {
@@ -194,6 +199,7 @@ export async function runAgent<T, R>(
     prompt,
     outputSchema: task.jsonSchema,
     billingMode: config.providers[agent.provider]?.billingMode ?? 'subscription',
+    allowPaidOverage,
     onSpawn: (process) => {
       // A repair starts another process for the same attempt.
       inRun(context, { stage, attemptId: attempt.id }, () => {

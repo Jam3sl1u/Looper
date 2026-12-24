@@ -280,6 +280,8 @@ export interface ApprovalRepository {
   insert(record: Omit<ApprovalRecord, 'status' | 'actor' | 'decidedAt'>): ApprovalRecord;
   get(id: string): ApprovalRecord | undefined;
   listByJob(jobId: string): ApprovalRecord[];
+  /** Fails with VERSION_CONFLICT if it was already decided. */
+  grant(id: string, actor: string, at: number): ApprovalRecord;
 }
 
 export interface NewArtifact {

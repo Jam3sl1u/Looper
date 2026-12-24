@@ -27,6 +27,8 @@ export interface AgentRunRequest {
   readonly prompt: { readonly system: string; readonly task: string };
   readonly outputSchema: Readonly<Record<string, unknown>>;
   readonly billingMode: BillingMode;
+  /** The user allowed charges beyond the plan, for this job. Otherwise the run must stop. */
+  readonly allowPaidOverage: boolean;
   /** Continue this session, whose last answer had these errors. */
   readonly repair?: { readonly sessionId: string; readonly errors: readonly string[] };
   /** Call before the agent can do anything. `null` means that there is no process to track. */

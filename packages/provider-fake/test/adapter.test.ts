@@ -13,6 +13,7 @@ const request = (change: Partial<AgentRunRequest> = {}): AgentRunRequest => ({
   prompt: { system: 's', task: 't' },
   outputSchema: {},
   billingMode: 'subscription',
+  allowPaidOverage: false,
   onSpawn: () => undefined,
   ...change,
 });
