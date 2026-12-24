@@ -42,6 +42,7 @@ The whole loop runs, but only in tests: agents, Git and checks are **simulated**
 | 2026-12-24 | 2.7 Crash and restart at every step of two scenarios | `a9abb88` |
 | 2026-12-24 | 2.6 Tests for two commit guards, found missing by breaking the code on purpose | `05dd6e1` |
 | 2026-12-24 | Phase 3 technical plan | `9d88c3a` |
+| 2026-12-24 | 3.1 Child environments from an allowlist, redaction | `242adad` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
