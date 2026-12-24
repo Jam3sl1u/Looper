@@ -198,13 +198,14 @@ describe('reports', () => {
     expect(storage.reports.implementationsByJob(job.id)).toEqual([done]);
   });
 
-  it('allow one conclusive final review per content, and any number that only ask', () => {
+  it('allow one final review per content that passed, and any number of others', () => {
     const t = start();
     insertReview(t, 'NEEDS_INPUT');
-    insertReview(t, 'NEEDS_INPUT');
+    insertReview(t, 'CHANGES_REQUIRED');
+    insertReview(t, 'CHANGES_REQUIRED');
     insertReview(t, 'READY_TO_MERGE');
-    expect(() => insertReview(t, 'CHANGES_REQUIRED')).toThrow(/UNIQUE/);
-    insertReview(t, 'CHANGES_REQUIRED', 'FINAL', 'b'.repeat(40));
+    expect(() => insertReview(t, 'READY_TO_MERGE')).toThrow(/UNIQUE/);
+    insertReview(t, 'READY_TO_MERGE', 'FINAL', 'b'.repeat(40));
     insertReview(t, 'READY_TO_MERGE', 'INITIAL');
   });
 });

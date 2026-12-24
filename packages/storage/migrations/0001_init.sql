@@ -94,9 +94,10 @@ CREATE TABLE reviews (
   reported_verdict TEXT NOT NULL, effective_verdict TEXT NOT NULL,
   report_json TEXT NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
--- An inconclusive review, such as one that asks a question, may be repeated.
+-- Content that passed needs no second look. Any other verdict may be repeated on the same content,
+-- for example when the user or a reviewer then rejected the findings.
 CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash)
-  WHERE kind = 'FINAL' AND effective_verdict IN ('READY_TO_MERGE','CHANGES_REQUIRED');
+  WHERE kind = 'FINAL' AND effective_verdict = 'READY_TO_MERGE';
 CREATE TABLE findings (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), number INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN (

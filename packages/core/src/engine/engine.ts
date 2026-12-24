@@ -1,6 +1,7 @@
 import type { Id } from '@reviewloop/contracts';
 import { type JobRecord, parseJobConfig } from '../ports/index.js';
 import { applyCommand } from './commit.js';
+import { STAGE_HANDLERS } from './stages/index.js';
 import { createScheduler, type RunOptions } from './scheduler.js';
 import { type EngineDeps, EngineError, type StageHandlers } from './types.js';
 
@@ -116,3 +117,5 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
     run: (signal, options) => scheduler.run(signal, options),
   };
 }
+
+export const createEngine = (deps: EngineDeps): Engine => createEngineWith(deps, STAGE_HANDLERS);

@@ -178,7 +178,7 @@ sequenceDiagram
 
 **Baseline.** Setup runs first; if it fails, `SETUP_FAILED`. Checks then run on the unmodified source commit, and failures here are recorded as pre-existing. If the sandbox cannot start, `SANDBOX_UNAVAILABLE`. If a check cannot start at all (missing program, for example), `CHECK_INFRASTRUCTURE`, which is never treated as a test failure.
 
-**Reviews.** Input is the diff from the merge base to the current tree, plus context the agent reads itself. The follow-up review also receives the last iteration's diff, all open findings with our IDs, plans, reports, decisions and check results. It uses its own prompt.
+**Reviews.** A review that required changes but hit a limit is used again after the limit was raised; it is not paid for twice. Input is the diff from the merge base to the current tree, plus context the agent reads itself. The follow-up review also receives the last iteration's diff, all open findings with our IDs, plans, reports, decisions and check results. It uses its own prompt.
 
 **Planning.** Each open finding gets one disposition: `VALID`, `FALSE_POSITIVE`, `DUPLICATE`, `INTENTIONAL`, `NON_BLOCKING` or `NEEDS_CLARIFICATION`. A planner cannot close a blocking finding. A disputed one goes to the next review with the rationale:
 
@@ -190,7 +190,7 @@ sequenceDiagram
 
 **Validation.** Checks run against the checkpoint commit. If a check modifies tracked files, the diff is saved, the *review* worktree is reset to the checkpoint and the check is reported as mutating. A failure absent from the baseline becomes a blocking finding of category `VALIDATION`, whatever the reviewer says.
 
-**Final verification.** Run the gate. If policy asks for an independent review of this tree and none exists, run Sol. The review row, keyed by tree, is what stops it from repeating. Policy `risk-based` triggers when any of these hold: at least 2 iterations; more than 400 changed lines or 15 files; a finding of severity `HIGH` or above; a changed path matching `riskPaths`. At most `maxFinalReviews` (2) per job.
+**Final verification.** Run the gate. If policy asks for an independent review of this tree and none exists, run Sol. The row of a review that passed, keyed by tree, is what stops it from repeating. Policy `risk-based` triggers when any of these hold: at least 2 iterations; more than 400 changed lines or 15 files; a finding of severity `HIGH` or above; a changed path matching `riskPaths`. At most `maxFinalReviews` (2) per job.
 
 ### Run counts
 
@@ -339,9 +339,10 @@ CREATE TABLE reviews (
   reported_verdict TEXT NOT NULL, effective_verdict TEXT NOT NULL,
   report_json TEXT NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
--- An inconclusive review, such as one that asks a question, may be repeated.
+-- Content that passed needs no second look. Any other verdict may be repeated on the same content,
+-- for example when the user or a reviewer then rejected the findings.
 CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash)
-  WHERE kind = 'FINAL' AND effective_verdict IN ('READY_TO_MERGE','CHANGES_REQUIRED');
+  WHERE kind = 'FINAL' AND effective_verdict = 'READY_TO_MERGE';
 CREATE TABLE findings (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), number INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN (
