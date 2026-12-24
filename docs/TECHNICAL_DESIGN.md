@@ -672,7 +672,7 @@ export interface ProviderAdapter {
   capabilities(): ProviderCapabilities;
   /** No model call. Reports login mode, never credentials. */
   checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
-  run<T>(request: AgentRunRequest<T>, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult<T>>;
+  run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
 
 export interface ProviderCapabilities {
@@ -684,24 +684,22 @@ export interface ProviderCapabilities {
   reportsUsage: boolean;
 }
 
-export interface AgentRunRequest<T> {
+export interface AgentRunRequest {
   attemptId: string;
+  role: AgentRole;
   model: string;
   effort: 'low' | 'medium' | 'high';
   access: 'read-only' | 'workspace-write';
   workspace: string;
   prompt: { system: string; task: string };
-  output: { schema: import('zod').ZodType<T>; jsonSchema: Record<string, unknown> };
+  outputSchema: Record<string, unknown>; // JSON Schema
   billingMode: 'subscription' | 'apiKey';
   repair?: { sessionId: string; errors: string[] };
-  onSpawn(info: { pid: number; startedAt: string }): void;
+  onSpawn(process: { pid: number; startedAt: string } | null): void; // null: no process
 }
 
-export interface AgentRunResult<T> {
-  output: T;
-  sessionId: string | null;
-  servedModel: string | null;
-  usage: UsageRecord[];
+export interface AgentRunResult {
+  output: unknown; // only the engine validates it
 }
 
 export type ProviderErrorKind =
@@ -710,7 +708,7 @@ export type ProviderErrorKind =
   | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING' | 'PROVIDER_ERROR';
 ```
 
-`ProviderHealth`, `UsageRecord` and `AgentEventSink` are defined in Phase 1. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
+Session, served model and usage arrive as events, so that a run that fails reports them too. Every failure is a `ProviderError` with a `kind` and, for a limit, `resetsAt`. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
 
 ### Codex settings
 

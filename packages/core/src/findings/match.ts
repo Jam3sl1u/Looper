@@ -1,4 +1,4 @@
-import type { FindingRecord } from '../ports/index.js';
+import type { FindingRecord, MapPlace } from '../ports/index.js';
 import { type Comparable, similarity } from './identity.js';
 
 export interface ReportedCandidate extends Comparable {
@@ -6,14 +6,6 @@ export interface ReportedCandidate extends Comparable {
   readonly existingId: string | null;
   readonly fingerprint: string;
 }
-
-export interface Place {
-  readonly file: string;
-  readonly startLine: number | null;
-  readonly endLine: number | null;
-}
-/** Follows a recorded place to the current version. Null when it no longer exists. */
-export type MapPlace = (place: Place) => Place | null;
 
 export interface Match {
   /** The existing finding this report is about, or null for a new one. */

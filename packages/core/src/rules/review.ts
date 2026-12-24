@@ -5,12 +5,12 @@ import {
   type FindingChanges,
   isActionable,
   isClosed,
-  type MapPlace,
   matchFindings,
   needsAssessment,
   type ReportedCandidate,
   type TrackedFinding,
 } from '../findings/index.js';
+import type { MapPlace } from '../ports/index.js';
 import {
   duplicatesIn,
   hasBlockingQuestion,

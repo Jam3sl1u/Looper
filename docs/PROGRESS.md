@@ -28,6 +28,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-23 | 2.1 State machine: transitions T01 to T33, preconditions, remedies | `cfdb3f3` |
 | 2026-12-23 | 2.5 Findings: fingerprints, matching, lifecycle, effects of each report | `a72e676` |
 | 2026-12-23 | 2.2 Rules: agent reports checked for contradictions | `990d76f` |
+| 2026-12-24 | 2.2 Readiness gate G1 to G8, risk triggers, stop rules | `01f10b9` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
