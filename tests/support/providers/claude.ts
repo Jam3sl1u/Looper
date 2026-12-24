@@ -52,6 +52,10 @@ export function makeClaudeProgram(plan: ClaudePlan = {}) {
   return {
     program,
     root,
+    /** Decides what every run from now on does. */
+    setRun(run: ClaudeRun): void {
+      writeFileSync(file, JSON.stringify({ ...plan, runs: [run] }));
+    },
     calls: (): ClaudeCall[] =>
       existsSync(`${file}.log`)
         ? readFileSync(`${file}.log`, 'utf8')

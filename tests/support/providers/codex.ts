@@ -41,6 +41,10 @@ export function makeCodexProgram(plan: CodexPlan = {}) {
   };
   return {
     program,
+    /** Decides what every run from now on does. */
+    setRun(run: CodexRun): void {
+      writeFileSync(file, JSON.stringify({ ...plan, runs: [run] }));
+    },
     calls: (): CodexCall[] =>
       existsSync(`${file}.log`)
         ? readFileSync(`${file}.log`, 'utf8')
