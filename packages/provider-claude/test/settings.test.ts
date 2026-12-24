@@ -40,6 +40,7 @@ describe('claudeEnv', () => {
     TERM: 'dumb',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_MAX_RETRIES: '2',
+    ENABLE_TOOL_SEARCH: 'false',
   };
   it('passes no key, token, address or model on when the plan pays', () => {
     expect(claudeEnv(source, 'subscription')).toEqual(plan);

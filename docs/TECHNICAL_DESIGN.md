@@ -740,9 +740,9 @@ Session, served model and usage arrive as events, so that a run that fails repor
 | `settingSources`, `strictMcpConfig`, `mcpServers`, `skills`, `plugins` | `[]`, `true`, `{}`, `[]`, `[]` |
 | `fallbackModel` | Never set |
 | `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` and under the same launcher as Codex. It may write to its own config directory, where it renews its login |
-| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME`. Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `CLAUDE_CODE_MAX_RETRIES=2` |
+| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME`. Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CODE_MAX_RETRIES=2` and `ENABLE_TOOL_SEARCH=false` |
 
-The first message says which tools, servers, plugins, permission mode, model and kind of login are in use. If any of it differs from what was asked for, the run stops.
+The first message says which tools, servers, plugins, permission mode, model and kind of login are in use. If any of it differs from what was asked for, the run stops. Plugins with the path `builtin` are part of the program and accepted.
 
 A `model_refusal_fallback` message, or another model in a message of the main conversation, gives `MODEL_SUBSTITUTED`. A dated name of the same model does not. Claude Code may use small helper models internally, so other keys in `modelUsage` are only recorded as usage.
 

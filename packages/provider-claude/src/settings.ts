@@ -29,6 +29,8 @@ export function claudeEnv(source: Environment, billingMode: BillingMode): Record
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       // The engine decides about waiting and trying again.
       CLAUDE_CODE_MAX_RETRIES: '2',
+      // There are few tools, so none has to be searched for.
+      ENABLE_TOOL_SEARCH: 'false',
     },
   });
 }
