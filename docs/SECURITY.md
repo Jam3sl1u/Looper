@@ -76,10 +76,10 @@ Claude also needs its own config directory and login. The path hook stops the *a
 |---|---|---|
 | Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
 | Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap` and `socat`, with user namespaces allowed |
-| Tested by us | Not yet | Not yet |
+| Tested by us | Tests exist, not run yet | Yes (`packages/security/test/sandbox.test.ts`) |
 | Codex's own sandbox | Not yet | Default profile blocked writes and network, allowed outside reads |
 
-If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists.
+If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. Linux needs extra setup where user namespaces are restricted, as on Ubuntu 24.04.
 
 ## Data leaving the machine
 

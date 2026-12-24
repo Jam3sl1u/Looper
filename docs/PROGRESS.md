@@ -44,6 +44,7 @@ The whole loop runs, but only in tests: agents, Git and checks are **simulated**
 | 2026-12-24 | Phase 3 technical plan | `9d88c3a` |
 | 2026-12-24 | 3.1 Child environments from an allowlist, redaction | `242adad` |
 | 2026-12-24 | 3.1 Paths confined to a root | `4776fed` |
+| 2026-12-24 | 3.1 Supervised provider processes | `7a9af67` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
