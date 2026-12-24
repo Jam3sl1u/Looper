@@ -18,6 +18,7 @@
     "reviewloop": "node apps/cli/dist/main.js",
     "test": "vitest run",
     "test:contract": "vitest run --config vitest.contract.config.ts",
+    "test:live": "node tests/live/start.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm build && pnpm boundaries && pnpm test"
   },
   "devDependencies": {

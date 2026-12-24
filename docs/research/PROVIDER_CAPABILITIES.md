@@ -139,7 +139,7 @@ R4, R5 and R6 were answered on 2026-12-24 for Linux, with the real programs agai
 
 ## 7. Manual smoke test (macOS)
 
-Run once, by the user, before Phase 3 is accepted. Steps 1 to 4 make no model call. Phase 3 delivers step 5 as a script.
+Run once, by the user, before Phase 3 is accepted. Only step 6 calls models.
 
 1. Print the Codex login mode. Expect `Logged in using ChatGPT`.
 
@@ -165,7 +165,17 @@ Run once, by the user, before Phase 3 is accepted. Steps 1 to 4 make no model ca
    env | cut -d= -f1 | grep -E '^(ANTHROPIC_|OPENAI_|CODEX_API_KEY|CLAUDE_CODE_(OAUTH_TOKEN|USE_))'
    ```
 
-5. `pnpm test:live` (Phase 3, does not exist yet). One minimal structured-output call per role against a throwaway repository. It uses plan quota, so it asks for confirmation first.
+5. Check that ReviewLoop agrees with all of that. Still no model call. Expect `Ready.`
+
+   ```bash
+   pnpm build && pnpm reviewloop doctor
+   ```
+
+6. Make one small run per role in temporary repositories. It uses plan quota, so it asks for confirmation first.
+
+   ```bash
+   REVIEWLOOP_LIVE=1 pnpm test:live
+   ```
 
 ## Sources
 
