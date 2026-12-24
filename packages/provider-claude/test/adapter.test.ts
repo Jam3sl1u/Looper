@@ -383,6 +383,12 @@ describe('what must not go on', () => {
     expect(t.calls()).toEqual([]);
   });
 
+  it('says so when the sandbox cannot start the program', async () => {
+    const stderr = 'bwrap: setting up uid map: Permission denied';
+    const t = setup([{ noInit: true, messages: [], stderr, exit: 1 }]);
+    await expect(t.run()).rejects.toMatchObject({ kind: 'SANDBOX_UNAVAILABLE' });
+  });
+
   it('does not start at another address when the plan pays', async () => {
     const t = setup([claudeAnswer({})], { baseUrl: 'http://127.0.0.1:1' });
     await expect(t.run()).rejects.toMatchObject({ kind: 'CAPABILITY_MISSING' });

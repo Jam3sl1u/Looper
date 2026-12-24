@@ -133,7 +133,13 @@ async function checkSandbox(sandbox: SandboxRunner): Promise<DoctorItem[]> {
   return probe.ok
     ? [ok(name, `${sandbox.name}: an attempt to get out of it failed, as it should`)]
     : probe.problems.map((problem) =>
-        failed(name, problem, 'Update the operating system. On Linux, allow user namespaces'),
+        failed(
+          name,
+          problem,
+          sandbox.name === 'seatbelt'
+            ? 'Update macOS'
+            : 'Allow user namespaces. For Ubuntu, see "Containment by platform" in docs/SECURITY.md',
+        ),
       );
 }
 

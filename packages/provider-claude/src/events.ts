@@ -83,9 +83,10 @@ export class ClaudeRunReader {
   failure: Failure | null = null;
   /** The run must not go on. */
   mustStop = false;
+  /** The program said how it runs. */
+  started = false;
   /** When a limit ends. */
   resetsAt: number | null = null;
-  #started = false;
 
   constructor(private readonly request: AgentRunRequest) {}
 
@@ -115,7 +116,7 @@ export class ClaudeRunReader {
       this.#fail(kindOf(message.error), `${message.error}: ${texts.join(' ')}`);
       return [];
     }
-    if (!this.#started)
+    if (!this.started)
       this.#fail('POLICY_VIOLATION', 'it answered before saying how it runs', true);
     const events: AgentEvent[] = [];
     if (model !== SYNTHETIC) {
@@ -133,7 +134,7 @@ export class ClaudeRunReader {
   }
 
   #start(init: SDKSystemMessage): AgentEvent[] {
-    this.#started = true;
+    this.started = true;
     const problem = startProblem(init, this.request);
     if (problem) this.#fail(problem.kind, problem.message, true);
     return [{ kind: 'session', sessionId: init.session_id }];

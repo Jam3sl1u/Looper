@@ -74,12 +74,24 @@ Claude also needs its own config directory and login. The path hook stops the *a
 
 | | macOS (primary) | Linux |
 |---|---|---|
-| Mechanism | Seatbelt through `sandbox-exec` | bubblewrap. Also needs `socat` and `ripgrep` |
-| Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap` and `socat`, with user namespaces allowed |
+| Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
+| Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap`, `socat` and `rg`, with user namespaces allowed |
 | Tested by us | Tests exist, not run yet | Yes (`packages/security/test/sandbox.test.ts`) |
 | Codex's own sandbox | Not yet | Our profile blocked writes, network and outside reads |
 
-If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. Linux needs extra setup where user namespaces are restricted, as on Ubuntu 24.04.
+If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. 
+
+Ubuntu 24.04 and later restrict user namespaces through AppArmor, and then no command runs in the sandbox. `doctor` reports that. This lifts the restriction until the next start of the machine, **for all programs**:
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+If a profile for bubblewrap is installed, it must be removed too:
+
+```bash
+sudo apparmor_parser --remove /etc/apparmor.d/bwrap-userns-restrict
+```
 
 ## Data leaving the machine
 

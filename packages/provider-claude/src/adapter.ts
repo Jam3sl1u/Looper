@@ -32,6 +32,8 @@ export interface ClaudeOptions {
 }
 
 const MAX_MESSAGE = 600;
+/** What the sandbox programs print when they cannot start a command. */
+const SANDBOX_FAILED = /^(bwrap|apply-seccomp|sandbox-exec): /m;
 
 /** Runs planning and implementation agents with the Claude Agent SDK. */
 export function createClaudeAdapter(options: ClaudeOptions): ProviderAdapter {
@@ -146,6 +148,9 @@ export function createClaudeAdapter(options: ClaudeOptions): ProviderAdapter {
     if (thrown !== undefined || !reader.completed) {
       const why = thrown instanceof Error ? thrown.message : 'it ended without a result';
       const text = `${why} ${contained?.stderr ?? ''}`;
+      if (!reader.started && SANDBOX_FAILED.test(contained?.stderr ?? '')) {
+        throw new ProviderError('SANDBOX_UNAVAILABLE', describe(text), { cause: thrown });
+      }
       throw new ProviderError('PROVIDER_ERROR', describe(text), { cause: thrown });
     }
     return { output: reader.output };
