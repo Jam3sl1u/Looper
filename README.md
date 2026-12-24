@@ -21,6 +21,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Tasks, tests and gates per phase |
 | [Phase 1 plan](docs/plans/PHASE_1.md) | Detailed plan for the foundations |
 | [Phase 2 plan](docs/plans/PHASE_2.md) | Detailed plan for the engine |
+| [Phase 3 plan](docs/plans/PHASE_3.md) | Detailed plan for the real providers |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 

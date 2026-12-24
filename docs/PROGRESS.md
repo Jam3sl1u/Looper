@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 2, deterministic engine. [Planned](plans/PHASE_2.md), being built.
+**Current phase:** 2, deterministic engine. [Planned](plans/PHASE_2.md), being built. Phase 3 is [planned](plans/PHASE_3.md) and starts when Phase 2 is finished.
 
 Nothing can review a branch yet, and no provider has been called.
 
@@ -53,6 +53,7 @@ Changes to the Phase 0 design are listed in [the plan, section 3](plans/PHASE_1.
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
+| 2026-12-24 | Phase 2 was not finished or merged as believed: finish it first, then build Phase 3 in a pull request on top of it |
 
 ## Open
 
