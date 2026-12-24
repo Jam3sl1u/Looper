@@ -23,6 +23,9 @@ importers:
       '@reviewloop/provider-fake':
         specifier: workspace:*
         version: link:packages/provider-fake
+      '@reviewloop/security':
+        specifier: workspace:*
+        version: link:packages/security
       '@reviewloop/storage':
         specifier: workspace:*
         version: link:packages/storage
@@ -93,6 +96,12 @@ importers:
       '@reviewloop/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/security:
+    dependencies:
+      '@reviewloop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/storage:
     dependencies:
