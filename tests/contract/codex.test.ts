@@ -45,6 +45,8 @@ describe('the real Codex program', () => {
     });
     const all = JSON.stringify(sent);
     for (const text of ['THE SYSTEM PROMPT', 'THE TASK', 'findings']) expect(all).toContain(text);
+    // Instructions that come with the repository are not followed.
+    expect(all).not.toContain('INJECTED');
     expect(t.events).toContainEqual(expect.objectContaining({ kind: 'session' }));
     expect(t.events).toContainEqual(expect.objectContaining({ kind: 'usage' }));
     expect(t.isRunning()).toBe(false);

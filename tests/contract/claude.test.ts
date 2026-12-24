@@ -65,6 +65,8 @@ describe.skipIf(process.env['CI'] === undefined)('the real Claude program', () =
     expect(tools.sort()).toEqual(['Glob', 'Grep', 'Read', 'StructuredOutput']);
     const all = JSON.stringify(sent);
     for (const text of ['THE SYSTEM PROMPT', 'THE TASK']) expect(all).toContain(text);
+    // Instructions that come with the repository are not followed.
+    expect(all).not.toContain('INJECTED');
     expect(t.events).toContainEqual({ kind: 'servedModel', model: 'claude-opus-5-5' });
     expect(t.events).toContainEqual(expect.objectContaining({ kind: 'usage' }));
     expect(t.isRunning()).toBe(false);

@@ -230,6 +230,11 @@ describe('what the program says at the start', () => {
     await expect(t.run()).rejects.toMatchObject({ kind });
   });
 
+  it('may name plugins that are part of the program', async () => {
+    const plugins = [{ name: 'cc-plugin-verbs', path: 'builtin' }];
+    expect(await setup([{ ...claudeAnswer({}), init: { plugins } }]).run()).toEqual({ output: {} });
+  });
+
   it('must come first', async () => {
     const t = setup([{ ...claudeAnswer({}), noInit: true }]);
     await expect(t.run()).rejects.toMatchObject({ kind: 'POLICY_VIOLATION' });

@@ -46,8 +46,10 @@ export function startProblem(init: SDKSystemMessage, request: AgentRunRequest): 
   if (init.mcp_servers.length > 0) {
     return policy(`it started ${init.mcp_servers.map(({ name }) => name).join(', ')}`);
   }
-  if (init.plugins.length > 0) {
-    const names = init.plugins.map(({ name, path }) => `${name} (${path})`);
+  // Some are part of the program itself. An installed one has a directory here, never this word.
+  const plugins = init.plugins.filter(({ path }) => path !== 'builtin');
+  if (plugins.length > 0) {
+    const names = plugins.map(({ name, path }) => `${name} (${path})`);
     return policy(`it loaded the plugins ${names.join(', ')}`);
   }
   if (init.permissionMode !== permissionModeFor(request.access)) {
