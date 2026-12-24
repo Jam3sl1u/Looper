@@ -49,6 +49,7 @@ The whole loop runs, but only in tests: agents, Git and checks are **simulated**
 | 2026-12-24 | 3.3 Overage only with approval, no model change within a job | `6efd336` |
 | 2026-12-24 | 3.3 Redacted transcript of every agent run | `352e673` |
 | 2026-12-24 | 3.4 Codex health check, settings and environment | `508ca18` |
+| 2026-12-24 | 3.4 Codex adapter | `3dfc13a` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
