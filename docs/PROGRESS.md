@@ -39,6 +39,7 @@ Nothing can review a branch yet, and no provider has been called.
 | 2026-12-24 | 2.6 Questions, answers, pause, resume, cancel, accept | `7b71553` |
 | 2026-12-24 | 2.6 Recovery of interrupted jobs (C1–C8 on simulated Git) | `a7052af` |
 | 2026-12-24 | 2.7 Mocked loop, end to end (S01–S05, S13, failures) | `97bd315` |
+| 2026-12-24 | 2.7 Crash and restart at every step of two scenarios | `a9abb88` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
