@@ -143,8 +143,8 @@ If a provider process ignores the abort, it is killed. The provider may still fi
 2. **Guard.** Repeat the auth check. An unrecognized or conflicting login mode is `AUTH_AMBIGUOUS`. Confirm the worktree tree equals the input tree.
 3. **Launch.** Start the child through our launcher, which waits. Store pid and process start time (`RUNNING`), then release it. The launcher exits if the engine dies before releasing it, so no unrecorded process can do work. The session ID is stored when the provider reports it.
 4. **Stream.** Normalize provider events, redact, store in order.
-5. **Validate.** Parse against the schema, then apply the semantic rules in section 8. On failure, resume the same session with the errors, at most twice, then `INVALID_AGENT_OUTPUT`.
-6. **Verify.** Check the serving model where reported. For read-only stages, confirm that tree, refs and working files are unchanged; otherwise `POLICY_VIOLATION`.
+5. **Validate.** Parse against the schema, then apply the semantic rules in section 8. On failure, resume the same session with the errors, or ask again from the start if the provider cannot resume. After two corrections, `INVALID_AGENT_OUTPUT`.
+6. **Verify.** Check the serving model where reported. HEAD of the worktree must not have moved, and in a read-only stage no file may have changed; otherwise `POLICY_VIOLATION`. Other refs are not compared, because the user may commit to their own branches meanwhile.
 7. **Commit result.** Store the report, mark the attempt `SUCCEEDED` and apply the transition in one transaction.
 
 Attempt statuses: `PREPARED` `RUNNING` `SUCCEEDED` `FAILED` `CANCELLED` `INTERRUPTED`.

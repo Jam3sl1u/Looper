@@ -9,6 +9,7 @@ import {
 } from '../ports/index.js';
 import type { MachineEvent } from '../machine/index.js';
 import { commit, inRun, stopEvent } from './commit.js';
+import { TimeoutError } from './timeout.js';
 import { type RunContext, StageStop, Superseded } from './types.js';
 
 const REASONS: Readonly<Record<ProviderErrorKind, StageStop['reason'] | null>> = {
@@ -40,6 +41,7 @@ function eventFor(error: unknown): MachineEvent | undefined {
   if (error instanceof WorkspaceError && error.code === 'AMBIGUOUS_STATE') {
     return stopEvent('AMBIGUOUS_STATE', error.message);
   }
+  if (error instanceof TimeoutError) return stopEvent('PROVIDER_ERROR', error.message);
   if (error instanceof ProviderError) {
     const reason = REASONS[error.kind];
     return reason === null
