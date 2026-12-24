@@ -1,4 +1,5 @@
 export * from './checks.js';
+export * from './config.js';
 export * from './error.js';
 export * from './places.js';
 export * from './prompts.js';

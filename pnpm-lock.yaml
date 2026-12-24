@@ -11,12 +11,21 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0)
+      '@reviewloop/config':
+        specifier: workspace:*
+        version: link:packages/config
       '@reviewloop/contracts':
         specifier: workspace:*
         version: link:packages/contracts
       '@reviewloop/core':
         specifier: workspace:*
         version: link:packages/core
+      '@reviewloop/provider-fake':
+        specifier: workspace:*
+        version: link:packages/provider-fake
+      '@reviewloop/storage':
+        specifier: workspace:*
+        version: link:packages/storage
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8

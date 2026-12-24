@@ -813,6 +813,10 @@ The example in section 10 of the build plan is the starting schema, with these c
 
 **Prompts.** Lookup order: per-repository user file, global user file, built-in. Template variables use `{{name}}`; an unknown or missing required variable is an error, and values are inserted once, never re-expanded. The final prompt has four labelled parts: the user's or built-in prompt, unchanged; mandatory constraints; the task context; and untrusted material inside random-boundary markers. `reviewloop prompts preview <stage>` prints it.
 
+**Prompts.** Each role has its own file. ReviewLoop looks in `~/.config/reviewloop/repos/<id>/`, then `~/.config/reviewloop/`, then among the built-in files. The text is used unchanged, except for `{{variables}}`, which hold only values set by the engine. `prompts/shared-constraints.md` follows every prompt and cannot be replaced. Text from the repository goes into separate sections between random markers.
+
+**Freezing.** When a job is created, its settings, the proposed commands and the hash of every prompt are stored together. The hash of that text is the job's `config_hash`, so a result is never reused under another prompt.
+
 ## 15. Local API
 
 Base `/api/v1`, JSON, bearer token on everything except `GET /health`. Lists use `?cursor=&limit=` (default 50, maximum 200) and return `{items, nextCursor}`.

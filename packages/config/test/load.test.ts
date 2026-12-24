@@ -1,7 +1,14 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, listProfiles, loadConfig, sha256 } from '../src/index.js';
+import {
+  canonicalJson,
+  freezeJobConfig,
+  listProfiles,
+  loadConfig,
+  loadPrompts,
+  sha256,
+} from '../src/index.js';
 import { codeOf, customProfile, makeConfigDir, REPO_ID } from './workspace.js';
 
 describe('precedence', () => {
@@ -172,9 +179,20 @@ describe('files', () => {
   });
 });
 
-describe('hash', () => {
-  const hash = (text: string) =>
-    loadConfig({ configDir: makeConfigDir({ 'config.yaml': text }) }).hash;
+describe('freezeJobConfig', () => {
+  const freeze = (text = '', prompts: Record<string, string> = {}) => {
+    const configDir = makeConfigDir({ 'config.yaml': text });
+    mkdirSync(join(configDir, 'prompts'));
+    for (const [name, content] of Object.entries(prompts)) {
+      writeFileSync(join(configDir, 'prompts', name), content);
+    }
+    const resolved = loadConfig({ configDir });
+    return {
+      ...resolved,
+      ...freezeJobConfig(resolved, loadPrompts({ configDir, agents: resolved.config.agents })),
+    };
+  };
+  const hash = (text: string) => freeze(text).hash;
 
   it('ignores key order and how a value was written', () => {
     const a = hash('limits: { maxChangedFiles: 9, jobActiveTime: 2h }\nriskPaths: [a, b]\n');
@@ -187,9 +205,16 @@ describe('hash', () => {
   });
 
   it('covers the stored text', () => {
-    const resolved = loadConfig({ configDir: makeConfigDir() });
-    expect(sha256(resolved.canonicalJson)).toBe(resolved.hash);
-    expect(JSON.parse(resolved.canonicalJson)).toMatchObject({ config: resolved.config });
+    const frozen = freeze();
+    expect(sha256(frozen.json)).toBe(frozen.hash);
+    expect(JSON.parse(frozen.json)).toMatchObject({ config: frozen.config });
+  });
+
+  it('changes with any prompt', () => {
+    const files = Object.values(freeze().config.agents).map((a) => basename(a.prompt));
+    expect(files).toHaveLength(5);
+    const hashes = files.map((name) => freeze('', { [name]: 'mine' }).hash);
+    expect(new Set([hash(''), ...hashes]).size).toBe(6);
   });
 
   it('sorts nested keys', () => {
