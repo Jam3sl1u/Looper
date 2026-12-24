@@ -61,7 +61,7 @@ flowchart LR
 
 | Stage | Read files | Write files | Run commands | Network |
 |---|---|---|---|---|
-| Codex reviews | **Whole disk, as the user** (see risk 1) | None | Read-only, chosen by Codex, in its sandbox | Provider only; commands have none |
+| Codex reviews | Worktree, the repository's Git data, system programs (see risk 1) | None | Read-only, chosen by Codex, in its sandbox | Provider only; commands have none |
 | Claude planning | Worktree | None | None | Provider only |
 | Claude implementation | Worktree | Worktree except `.git` | None | Provider only |
 | Setup | Worktree, toolchain | Worktree, private temp and home | Approved | Only if approved |
@@ -77,7 +77,7 @@ Claude also needs its own config directory and login. The path hook stops the *a
 | Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
 | Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap` and `socat`, with user namespaces allowed |
 | Tested by us | Tests exist, not run yet | Yes (`packages/security/test/sandbox.test.ts`) |
-| Codex's own sandbox | Not yet | Default profile blocked writes and network, allowed outside reads |
+| Codex's own sandbox | Not yet | Our profile blocked writes, network and outside reads |
 
 If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. Linux needs extra setup where user namespaces are restricted, as on Ubuntu 24.04.
 
@@ -107,7 +107,7 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 
 ## Residual risks
 
-1. **Codex can read files outside the repository.** Tested on Linux with the default profile. An injected instruction could make it read a credential file, which would then be sent to OpenAI. Its commands have no network, so data goes only to the provider. R6 looks for a stricter profile. Until that is solved, `doctor` and the first-use notice state this, and ReviewLoop should be used only on **repositories you trust**.
+1. **Codex keeps other files private only by its own sandbox.** With our permission profile, a real run on Linux could not read a file outside the worktree. This is not shown on macOS yet. Codex can read the repository's Git data, so a password written into a remote URL in `.git/config` could reach OpenAI. Use ReviewLoop only on **repositories you trust**.
 2. **Prompt injection cannot be fully prevented.** A hostile repository may get a bad change approved by the models. Reviewing the final diff yourself remains necessary.
 3. **Sandboxes are not virtual machines.** A kernel or Seatbelt flaw defeats them.
 4. **Approved setup commands with network access** can send out anything they can read in the worktree.

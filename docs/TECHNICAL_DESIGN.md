@@ -720,10 +720,13 @@ Session, served model and usage arrive as events, so that a run that fails repor
 
 | Setting | Value |
 |---|---|
-| Launcher adds | `--ignore-user-config`, `--ignore-rules` |
+| Launcher adds | `--ignore-user-config`, `--ignore-rules`. It also waits for the engine before it starts Codex, and stops everything Codex started |
 | `model`, `modelReasoningEffort` | From the profile, always sent |
-| `sandboxMode`, `approvalPolicy` | `read-only`, `never` |
-| `webSearchMode`, `networkAccessEnabled` | `disabled`, `false` |
+| `sandboxMode` | **Never set.** It replaces the permission profile below by one that can read the whole disk |
+| `approvalPolicy` | `never` |
+| `webSearchMode` | `disabled` |
+| Permission profile | Read the worktree, its Git data and the Codex program. No writing and no network |
+| Output schema | Reduced to what strict mode accepts. Limits move into descriptions; Zod still enforces them |
 | Config overrides | `project_doc_max_bytes=0`; `forced_login_method="chatgpt"` only after the status check |
 | `env` | Allowlist: `PATH`, `HOME`, `USER`, `LANG`, `LC_*`, `TMPDIR`, `CODEX_HOME`, proxy and CA variables |
 

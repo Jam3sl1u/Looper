@@ -52,7 +52,7 @@ export interface Launch {
   /** Variables that the executable needs. The command does not see them. */
   readonly env: Readonly<Record<string, string>>;
   /** The error of `onSpawn`, if it threw. */
-  readonly error: () => unknown;
+  readonly error: () => Error | undefined;
   /** Stops the command and everything it started, and waits for that. */
   close(): Promise<void>;
 }
@@ -74,7 +74,7 @@ export async function prepareLaunch(options: LaunchOptions): Promise<Launch> {
   const dir = mkdtempSync(join(tmpdir(), 'rl-'));
   const address = join(dir, 's');
   const token = randomBytes(16).toString('hex');
-  let error: unknown;
+  let error: Error | undefined;
   let connection: Socket | undefined;
   let launcher: number | undefined;
   let group: number | undefined;
@@ -91,7 +91,7 @@ export async function prepareLaunch(options: LaunchOptions): Promise<Launch> {
         options.onSpawn({ pid, startedAt: processStartTime(pid) ?? 'unknown' });
         socket.write('go\n');
       } catch (cause) {
-        error = cause;
+        error = cause instanceof Error ? cause : new Error(String(cause));
         socket.destroy();
       }
     } else if (word === 'started' && socket === connection) {
