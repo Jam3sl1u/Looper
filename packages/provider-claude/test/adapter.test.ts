@@ -90,6 +90,7 @@ describe('a run', () => {
     expect(call?.env).not.toHaveProperty('LEAK');
     expect(call?.env['TMPDIR']).toMatch(/rl-claude-/);
     expect(existsSync(call?.env['TMPDIR'] ?? '')).toBe(false);
+    expect(call?.env['CLAUDE_CODE_TMPDIR']).toBe(call?.env['TMPDIR']);
     expect(t.spawned).toHaveLength(1);
     expect(sandbox.commands).toHaveLength(1);
     expect(sandbox.commands[0]?.hosts).toEqual([

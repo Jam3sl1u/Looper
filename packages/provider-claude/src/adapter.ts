@@ -64,6 +64,8 @@ export function createClaudeAdapter(options: ClaudeOptions): ProviderAdapter {
     const env = {
       ...claudeEnv(source, request.billingMode),
       TMPDIR: tmp,
+      // On macOS Claude Code ignores TMPDIR and uses /tmp, where the sandbox lets nobody write.
+      CLAUDE_CODE_TMPDIR: tmp,
       ...(baseUrl !== undefined && { ANTHROPIC_BASE_URL: baseUrl }),
     };
     const hosts = baseUrl === undefined ? CLAUDE_HOSTS : [new URL(baseUrl).hostname];
