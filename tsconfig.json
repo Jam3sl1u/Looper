@@ -5,14 +5,16 @@
     "incremental": true,
     "tsBuildInfoFile": "node_modules/.cache/tests.tsbuildinfo"
   },
-  "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts"],
+  "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts", "apps/*/test/**/*.ts"],
   "references": [
+    { "path": "apps/cli" },
     { "path": "packages/contracts" },
     { "path": "packages/core" },
     { "path": "packages/config" },
     { "path": "packages/provider-claude" },
     { "path": "packages/provider-codex" },
     { "path": "packages/provider-fake" },
+    { "path": "packages/runtime" },
     { "path": "packages/security" },
     { "path": "packages/storage" }
   ]

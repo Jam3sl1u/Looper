@@ -43,8 +43,15 @@ pnpm check
 
 `pnpm check` runs the format check, lint, build and type check, import boundaries and tests. It needs no provider login and makes no provider call. `pnpm format` fixes formatting; `pnpm vitest` reruns tests as you edit.
 
+After `pnpm build`, this checks logins, models, the sandbox and the configuration. It calls no model:
+
+```bash
+pnpm reviewloop doctor
+```
+
 | Path | Contents |
 |---|---|
+| `apps/cli` | The `reviewloop` command. Only `doctor` exists so far |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |
 | `packages/core` | The engine: states, rules, readiness gate, stages, scheduler |

@@ -16,7 +16,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'tests/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'tests/live/**', 'tests/contract/**'],
     // No test here may start a real provider program. The other two levels lift this.
     env: { REVIEWLOOP_NO_PROVIDERS: '1' },

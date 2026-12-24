@@ -29,6 +29,9 @@ importers:
       '@reviewloop/provider-fake':
         specifier: workspace:*
         version: link:packages/provider-fake
+      '@reviewloop/runtime':
+        specifier: workspace:*
+        version: link:packages/runtime
       '@reviewloop/security':
         specifier: workspace:*
         version: link:packages/security
@@ -59,6 +62,12 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.5(@types/node@22.20.8)(yaml@2.9.1))
+
+  apps/cli:
+    dependencies:
+      '@reviewloop/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
 
   packages/config:
     dependencies:
@@ -141,6 +150,27 @@ importers:
       '@reviewloop/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/runtime:
+    dependencies:
+      '@reviewloop/config':
+        specifier: workspace:*
+        version: link:../config
+      '@reviewloop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@reviewloop/core':
+        specifier: workspace:*
+        version: link:../core
+      '@reviewloop/provider-claude':
+        specifier: workspace:*
+        version: link:../provider-claude
+      '@reviewloop/provider-codex':
+        specifier: workspace:*
+        version: link:../provider-codex
+      '@reviewloop/security':
+        specifier: workspace:*
+        version: link:../security
 
   packages/security:
     dependencies:
