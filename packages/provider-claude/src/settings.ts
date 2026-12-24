@@ -76,6 +76,8 @@ export const permissionModeFor = (access: AgentRunRequest['access']) =>
 /** `fallbackModel` is never set: another model may only answer if the user chose it. */
 export function claudeOptions(request: AgentRunRequest, hook: HookCallback): Options {
   const tools = toolsFor(request.access);
+  // Claude Code refuses a schema that names a version of the standard which it does not know.
+  const { $schema, ...schema } = request.outputSchema;
   return {
     ...ISOLATION,
     model: request.model,
@@ -85,7 +87,7 @@ export function claudeOptions(request: AgentRunRequest, hook: HookCallback): Opt
     tools,
     allowedTools: tools,
     permissionMode: permissionModeFor(request.access),
-    outputFormat: { type: 'json_schema', schema: request.outputSchema },
+    outputFormat: { type: 'json_schema', schema },
     hooks: { PreToolUse: [{ hooks: [hook], onFailure: 'block' }] },
     ...(request.repair && { resume: request.repair.sessionId }),
   };

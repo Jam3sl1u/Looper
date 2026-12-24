@@ -43,8 +43,13 @@ export function startProblem(init: SDKSystemMessage, request: AgentRunRequest): 
   if (missing.length > 0) {
     return { kind: 'CAPABILITY_MISSING', message: `it lacks the tools ${missing.join(', ')}` };
   }
-  if (init.mcp_servers.length > 0) return policy('it started tool servers');
-  if (init.plugins.length > 0) return policy('it loaded plugins');
+  if (init.mcp_servers.length > 0) {
+    return policy(`it started ${init.mcp_servers.map(({ name }) => name).join(', ')}`);
+  }
+  if (init.plugins.length > 0) {
+    const names = init.plugins.map(({ name, path }) => `${name} (${path})`);
+    return policy(`it loaded the plugins ${names.join(', ')}`);
+  }
   if (init.permissionMode !== permissionModeFor(request.access)) {
     return policy(`it runs in the permission mode ${init.permissionMode}`);
   }

@@ -735,14 +735,16 @@ Session, served model and usage arrive as events, so that a run that fails repor
 | Setting | Value |
 |---|---|
 | `tools` | Planner: `Read`, `Glob`, `Grep`. Implementer: also `Edit`, `Write` |
-| `permissionMode` | Planner: `plan` if R5 passes, else `dontAsk`. Implementer: `dontAsk` with explicit allow rules |
-| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus the structured-output tool (R4) |
+| `permissionMode` | Planner: `plan`. Implementer: `dontAsk` with explicit allow rules |
+| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus `StructuredOutput`. A hook that fails also denies (`onFailure: 'block'`) |
 | `settingSources`, `strictMcpConfig`, `mcpServers`, `skills`, `plugins` | `[]`, `true`, `{}`, `[]`, `[]` |
 | `fallbackModel` | Never set |
-| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` |
-| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME` |
+| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` and under the same launcher as Codex. It may write to its own config directory, where it renews its login |
+| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME`. Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `CLAUDE_CODE_MAX_RETRIES=2` |
 
-A `model_refusal_fallback` message, or a `modelUsage` key other than the requested model for the main run, gives `MODEL_SUBSTITUTED`. Claude Code may use small helper models internally, so Phase 3 must record which keys normally appear before this rule is enforced on them.
+The first message says which tools, servers, plugins, permission mode, model and kind of login are in use. If any of it differs from what was asked for, the run stops.
+
+A `model_refusal_fallback` message, or another model in a message of the main conversation, gives `MODEL_SUBSTITUTED`. A dated name of the same model does not. Claude Code may use small helper models internally, so other keys in `modelUsage` are only recorded as usage.
 
 ### Timeouts
 

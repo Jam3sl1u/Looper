@@ -1,5 +1,5 @@
 import { agentOutputSchemas } from '@reviewloop/contracts';
-import type { AgentRunRequest } from '@reviewloop/core/ports';
+import { type AgentRunRequest, ProviderError } from '@reviewloop/core/ports';
 import { createClaudeAdapter } from '@reviewloop/provider-claude';
 import { createSandboxRunner } from '@reviewloop/security';
 import { existsSync, readFileSync } from 'node:fs';
@@ -39,6 +39,12 @@ async function setup(steps: readonly Step[], change: Partial<AgentRunRequest> = 
 }
 const REPORT: Step = { tool: 'StructuredOutput', input: { ok: true } };
 
+/** With its message, so that a surprise in CI explains itself. */
+const failureOf = async (run: Promise<unknown>): Promise<string> => {
+  const error: unknown = await run.catch((reason: unknown) => reason);
+  return error instanceof ProviderError ? `${error.kind} ${error.message}` : 'no ProviderError';
+};
+
 /** The answers of the tools, as the model gets them. */
 const toolResults = (request: Record<string, unknown> | undefined): string[] =>
   (request?.['messages'] as { content: unknown }[])
@@ -68,7 +74,7 @@ describe.skipIf(process.env['CI'] === undefined)('the real Claude program', () =
     const outputSchema = agentOutputSchemas[name];
     const body = { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } };
     const t = await setup([{ status: 401, body }], { outputSchema });
-    await expect(t.run()).rejects.toMatchObject({ kind: 'NOT_AUTHENTICATED' });
+    expect(await failureOf(t.run())).toMatch(/^NOT_AUTHENTICATED/);
     const tools = t.server.requests[0]?.['tools'] as { name: string; input_schema: object }[];
     const report = tools.find((tool) => tool.name === 'StructuredOutput');
     expect(report?.input_schema).toMatchObject({ properties: outputSchema.properties });
@@ -100,8 +106,7 @@ describe.skipIf(process.env['CI'] === undefined)('the real Claude program', () =
     const t = await setup(['hang']);
     const controller = new AbortController();
     const running = t.run(controller.signal);
-    running.catch(() => undefined);
-    await until(() => t.server.requests.length > 0, 20_000);
+    await Promise.race([until(() => t.server.requests.length > 0, 20_000), running]);
     expect(t.isRunning()).toBe(true);
     controller.abort();
     await expect(running).rejects.toMatchObject({ kind: 'CANCELLED' });
@@ -111,7 +116,7 @@ describe.skipIf(process.env['CI'] === undefined)('the real Claude program', () =
   it('reports an unknown model as an error', async () => {
     const body = { type: 'error', error: { type: 'not_found_error', message: 'model: x' } };
     const t = await setup([{ status: 404, body }]);
-    await expect(t.run()).rejects.toMatchObject({ kind: 'MODEL_UNAVAILABLE' });
+    expect(await failureOf(t.run())).toMatch(/^MODEL_UNAVAILABLE/);
   });
 
   it('says that nobody is logged in', async () => {

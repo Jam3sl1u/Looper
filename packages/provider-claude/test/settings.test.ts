@@ -10,7 +10,7 @@ const request: AgentRunRequest = {
   access: 'read-only',
   workspace: '/w',
   prompt: { system: 'SYSTEM', task: 'TASK' },
-  outputSchema: { type: 'object' },
+  outputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object' },
   billingMode: 'subscription',
   allowPaidOverage: false,
   onSpawn: () => undefined,
