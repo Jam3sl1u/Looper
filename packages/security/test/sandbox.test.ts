@@ -118,7 +118,7 @@ describe.skipIf(!available)('the sandbox', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     onTestFinished(() => void server.close());
     const { port } = server.address() as AddressInfo;
-    const curl = `curl -s -m 5 --noproxy '' http://localhost:${port}`;
+    const curl = `curl -s -m 5 http://localhost:${port}`;
     const [allowed, other] = await Promise.all([sh(curl, { hosts: ['localhost'] }), sh(curl)]);
     expect(allowed.output).toBe('hello');
     expect(other.output).not.toContain('hello');

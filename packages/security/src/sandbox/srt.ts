@@ -58,9 +58,12 @@ export function createSandboxRunner(): SandboxRunner {
       SandboxManager.registerCommandNetworkLists(commandId, {
         allowedDomains: [...command.hosts],
       });
-      // The library sets a shared temporary directory. Set the command's own again inside.
+      // The library changes some variables, so set them again inside. It uses one temporary
+      // directory for all commands. And it exempts local addresses from its proxy, which only
+      // breaks them, because nothing can be reached without the proxy.
       const { TMPDIR } = command.env;
-      const inner = TMPDIR === undefined ? [] : ['/usr/bin/env', `TMPDIR=${TMPDIR}`];
+      const inner = ['/usr/bin/env', 'NO_PROXY=', 'no_proxy='];
+      if (TMPDIR !== undefined) inner.push(`TMPDIR=${TMPDIR}`);
       const { argv } = await SandboxManager.wrapWithSandboxArgv(
         quoteArgs([...inner, ...command.argv]),
         '/bin/sh',
