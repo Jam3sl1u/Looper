@@ -1,10 +1,30 @@
-import type { AttemptStatus, EventEnvelope, JobState } from '@reviewloop/contracts';
 import type {
+  Answer,
+  AttemptStatus,
+  CheckpointValidation,
+  CheckResult,
+  EventEnvelope,
+  JobState,
+} from '@reviewloop/contracts';
+import type {
+  ApprovalRecord,
   AttemptRecord,
+  CheckpointRecord,
+  FindingHistoryRecord,
+  FindingLinkRecord,
+  FindingRecord,
+  ImplementationRecord,
   IterationRecord,
   JobRecord,
   OutboxRecord,
+  PlanRecord,
+  PromptVersionRecord,
+  QuestionRecord,
   RepositoryRecord,
+  ReviewRecord,
+  SessionRecord,
+  StoredUsage,
+  ValidationRunRecord,
 } from './records.js';
 
 type Input =
@@ -174,6 +194,92 @@ export interface RepositoryRepository {
   acceptNoChecks(id: string, at: number): void;
 }
 
+export interface PromptVersionRepository {
+  /** Returns the stored version if this name already has the same content. */
+  put(record: PromptVersionRecord): PromptVersionRecord;
+  get(id: string): PromptVersionRecord | undefined;
+  find(name: string, contentSha256: string): PromptVersionRecord | undefined;
+}
+
+export type NewFindingRecord = Omit<FindingRecord, 'number' | 'attemptCount' | 'disputeCount'>;
+export const FINDING_PATCH_FIELDS = [
+  'status',
+  'severity',
+  'category',
+  'blocking',
+  'file',
+  'symbol',
+  'startLine',
+  'endLine',
+  'title',
+  'fingerprint',
+  'attemptCount',
+  'disputeCount',
+] as const satisfies readonly (keyof FindingRecord)[];
+export type FindingRecordPatch = Partial<
+  Pick<FindingRecord, (typeof FINDING_PATCH_FIELDS)[number] | 'body'>
+>;
+
+export interface FindingRepository {
+  /** Gives the finding the next number of its job. */
+  insert(finding: NewFindingRecord): FindingRecord;
+  update(id: string, patch: FindingRecordPatch, at: number): FindingRecord;
+  /** By number. */
+  listByJob(jobId: string): FindingRecord[];
+  addHistory(entry: FindingHistoryRecord): void;
+  /** Of every finding of the job, oldest first. */
+  historyByJob(jobId: string): FindingHistoryRecord[];
+  /** A later link between the same two findings replaces the earlier one. */
+  link(link: FindingLinkRecord): void;
+  linksByJob(jobId: string): FindingLinkRecord[];
+}
+
+/** Every list is in the order in which the entries were made. */
+export interface ReportRepository {
+  insertReview(record: ReviewRecord): void;
+  reviewsByJob(jobId: string): ReviewRecord[];
+  insertPlan(record: PlanRecord): void;
+  plansByJob(jobId: string): PlanRecord[];
+  insertImplementation(record: ImplementationRecord): void;
+  implementationsByJob(jobId: string): ImplementationRecord[];
+}
+
+export interface AgentRunRepository {
+  /** Storing the same session again changes nothing. */
+  addSession(record: SessionRecord): void;
+  sessionsByAttempt(attemptId: string): SessionRecord[];
+  addUsage(record: StoredUsage): void;
+  usageByJob(jobId: string): StoredUsage[];
+}
+
+export interface QuestionRepository {
+  /** A job can have one open question on a topic. */
+  insert(question: Omit<QuestionRecord, 'status' | 'answer'>): QuestionRecord;
+  get(id: string): QuestionRecord | undefined;
+  listByJob(jobId: string): QuestionRecord[];
+  /** Fails with VERSION_CONFLICT if the question is no longer open. */
+  answer(answer: Answer): QuestionRecord;
+}
+
+export interface CheckpointRepository {
+  insert(record: Omit<CheckpointRecord, 'validation'>): void;
+  setValidation(id: string, validation: CheckpointValidation): void;
+  listByJob(jobId: string): CheckpointRecord[];
+}
+
+export interface ValidationRepository {
+  start(run: Omit<ValidationRunRecord, 'finishedAt' | 'results'>): void;
+  addResult(result: CheckResult): void;
+  finish(runId: string, at: number): void;
+  runsByJob(jobId: string): ValidationRunRecord[];
+}
+
+export interface ApprovalRepository {
+  insert(record: Omit<ApprovalRecord, 'status' | 'actor' | 'decidedAt'>): ApprovalRecord;
+  get(id: string): ApprovalRecord | undefined;
+  listByJob(jobId: string): ApprovalRecord[];
+}
+
 export interface NewArtifact {
   readonly content: string | Uint8Array;
   /** What it is, such as "diff" or "check-log". */
@@ -217,4 +323,12 @@ export interface Store {
   readonly attempts: AttemptRepository;
   readonly events: EventRepository;
   readonly outbox: OutboxRepository;
+  readonly promptVersions: PromptVersionRepository;
+  readonly findings: FindingRepository;
+  readonly reports: ReportRepository;
+  readonly agentRuns: AgentRunRepository;
+  readonly questions: QuestionRepository;
+  readonly checkpoints: CheckpointRepository;
+  readonly validations: ValidationRepository;
+  readonly approvals: ApprovalRepository;
 }

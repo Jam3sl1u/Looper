@@ -1,23 +1,37 @@
 import {
+  AgentQuestion,
+  Answer,
+  ApprovalKind,
+  ApprovalStatus,
   AttemptStatus,
   BillingMode,
   Category,
+  CheckpointValidation,
+  CheckResult,
   Disposition,
   Effort,
   FindingRelation,
   FindingStatus,
   GitObjectId,
   idSchema,
+  ImplementationReport,
   JobState,
   NotificationKind,
   OutboxStatus,
   ProviderId,
+  QuestionStatus,
   ReasonCode,
+  RemediationPlan,
   ResumeState,
+  ReviewKind,
+  ReviewResult,
   Severity,
   Sha256,
   Stage,
   Timestamp,
+  UsageRecord,
+  ValidationRunKind,
+  Verdict,
 } from '@reviewloop/contracts';
 import { z } from 'zod';
 
@@ -185,3 +199,122 @@ export const FindingLinkRecord = z.strictObject({
   score: z.number().nullable(),
 });
 export type FindingLinkRecord = z.infer<typeof FindingLinkRecord>;
+
+export const PromptVersionRecord = z.strictObject({
+  id: idSchema('promptVersion'),
+  /** The role the prompt is for, or `constraints`. */
+  name: z.string().min(1),
+  /** The file it came from. */
+  source: z.string(),
+  contentSha256: Sha256,
+  content: z.string(),
+  createdAt: Timestamp,
+});
+export type PromptVersionRecord = z.infer<typeof PromptVersionRecord>;
+
+export const SessionRecord = z.strictObject({
+  id: idSchema('session'),
+  attemptId: idSchema('attempt'),
+  provider: ProviderId,
+  /** The provider's own ID. */
+  externalId: z.string().min(1),
+  createdAt: Timestamp,
+});
+export type SessionRecord = z.infer<typeof SessionRecord>;
+
+export const StoredUsage = UsageRecord.extend({
+  id: idSchema('usage'),
+  attemptId: idSchema('attempt'),
+});
+export type StoredUsage = z.infer<typeof StoredUsage>;
+
+export const ReviewRecord = z.strictObject({
+  id: idSchema('review'),
+  attemptId: idSchema('attempt'),
+  jobId: idSchema('job'),
+  kind: ReviewKind,
+  /** The content that was reviewed. */
+  tree: GitObjectId,
+  configHash: Sha256,
+  reportedVerdict: Verdict,
+  /** What the engine acts on. */
+  effectiveVerdict: Verdict,
+  report: ReviewResult,
+  createdAt: Timestamp,
+});
+export type ReviewRecord = z.infer<typeof ReviewRecord>;
+
+export const PlanRecord = z.strictObject({
+  id: idSchema('plan'),
+  attemptId: idSchema('attempt'),
+  iterationId: idSchema('iteration'),
+  plan: RemediationPlan,
+  createdAt: Timestamp,
+});
+export type PlanRecord = z.infer<typeof PlanRecord>;
+
+export const ImplementationRecord = z.strictObject({
+  id: idSchema('report'),
+  attemptId: idSchema('attempt'),
+  planId: idSchema('plan'),
+  report: ImplementationReport,
+  /** What really changed, whatever the report says. */
+  actualPaths: z.array(z.string()),
+  createdAt: Timestamp,
+});
+export type ImplementationRecord = z.infer<typeof ImplementationRecord>;
+
+export const CheckpointRecord = z.strictObject({
+  id: idSchema('checkpoint'),
+  jobId: idSchema('job'),
+  attemptId: idSchema('attempt'),
+  commitSha: GitObjectId,
+  parentSha: GitObjectId,
+  tree: GitObjectId,
+  validation: CheckpointValidation,
+  createdAt: Timestamp,
+});
+export type CheckpointRecord = z.infer<typeof CheckpointRecord>;
+
+export const ValidationRunRecord = z.strictObject({
+  id: idSchema('validationRun'),
+  attemptId: idSchema('attempt'),
+  kind: ValidationRunKind,
+  tree: GitObjectId,
+  configHash: Sha256,
+  sandbox: z.string(),
+  startedAt: Timestamp,
+  /** Null while it runs, and for a run that was interrupted. */
+  finishedAt: Timestamp.nullable(),
+  results: z.array(CheckResult),
+});
+export type ValidationRunRecord = z.infer<typeof ValidationRunRecord>;
+
+export const QuestionRecord = z.strictObject({
+  id: idSchema('question'),
+  jobId: idSchema('job'),
+  attemptId: idSchema('attempt').nullable(),
+  findingId: idSchema('finding').nullable(),
+  topicKey: z.string(),
+  blocking: z.boolean(),
+  status: QuestionStatus,
+  question: AgentQuestion,
+  createdAt: Timestamp,
+  answer: Answer.nullable(),
+});
+export type QuestionRecord = z.infer<typeof QuestionRecord>;
+
+export const ApprovalRecord = z.strictObject({
+  id: idSchema('approval'),
+  jobId: idSchema('job').nullable(),
+  repositoryId: idSchema('repository'),
+  kind: ApprovalKind,
+  subjectHash: Sha256,
+  /** What the user is asked to allow. */
+  subject: z.record(z.string(), z.unknown()),
+  status: ApprovalStatus,
+  actor: z.string().nullable(),
+  createdAt: Timestamp,
+  decidedAt: Timestamp.nullable(),
+});
+export type ApprovalRecord = z.infer<typeof ApprovalRecord>;

@@ -7,5 +7,6 @@ export interface Clock {
 }
 
 export interface IdSource {
+  /** A new ID that sorts after every earlier one, also within one millisecond. */
   next<K extends IdKind>(kind: K): Id<K>;
 }

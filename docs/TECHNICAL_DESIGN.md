@@ -339,7 +339,9 @@ CREATE TABLE reviews (
   reported_verdict TEXT NOT NULL, effective_verdict TEXT NOT NULL,
   report_json TEXT NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
-CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash) WHERE kind = 'FINAL';
+-- An inconclusive review, such as one that asks a question, may be repeated.
+CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash)
+  WHERE kind = 'FINAL' AND effective_verdict IN ('READY_TO_MERGE','CHANGES_REQUIRED');
 CREATE TABLE findings (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), number INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN (

@@ -12,6 +12,14 @@ import { createJobRepository } from './repositories/jobs.js';
 import { createLeaseRepository } from './repositories/leases.js';
 import { createOutboxRepository } from './repositories/outbox.js';
 import { createRepositoryRepository } from './repositories/repositories.js';
+import { createAgentRunRepository } from './repositories/agent-runs.js';
+import { createApprovalRepository } from './repositories/approvals.js';
+import { createCheckpointRepository } from './repositories/checkpoints.js';
+import { createFindingRepository } from './repositories/findings.js';
+import { createPromptVersionRepository } from './repositories/prompt-versions.js';
+import { createQuestionRepository } from './repositories/questions.js';
+import { createReportRepository } from './repositories/reports.js';
+import { createValidationRepository } from './repositories/validations.js';
 
 export interface StorageOptions {
   /** ReviewLoop's own data directory. Its mode is set to 0700. */
@@ -40,6 +48,14 @@ export function openStorage({ dataDir, now }: StorageOptions): Storage {
       attempts: createAttemptRepository(db),
       events: createEventRepository(db),
       outbox: createOutboxRepository(db),
+      agentRuns: createAgentRunRepository(db),
+      approvals: createApprovalRepository(db),
+      checkpoints: createCheckpointRepository(db),
+      findings: createFindingRepository(db),
+      promptVersions: createPromptVersionRepository(db),
+      questions: createQuestionRepository(db),
+      reports: createReportRepository(db),
+      validations: createValidationRepository(db),
       close: () => {
         db.close();
       },
