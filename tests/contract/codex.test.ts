@@ -55,7 +55,11 @@ describe('the real Codex program', () => {
   it('lets the agent read the worktree and its history, and nothing else', async () => {
     const place = 'cat inside.txt; git log --format=%s; echo x > new.txt; cat';
     const t = await setup([
-      { tool: 'exec_command', input: { cmd: `${place} ../../secret.txt; echo THE END` } },
+      {
+        tool: 'exec_command',
+        // Apple's git can need many seconds in the sandbox. By default Codex waits for only ten.
+        input: { cmd: `${place} ../../secret.txt; echo THE END`, yield_time_ms: 30_000 },
+      },
       { text: '{"ok":true}' },
     ]);
     await t.run();

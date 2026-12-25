@@ -139,6 +139,7 @@ Open items of the research, now:
 
 ## Open
 
+- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Look at this in Phase 4, for example by calling the real `git` directly
 - R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
