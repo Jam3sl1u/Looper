@@ -123,7 +123,7 @@ No page read explicitly approves or forbids a personal tool like ReviewLoop. **U
 
 ## 6. Open items
 
-R4, R5 and R6 were answered on 2026-12-24 for Linux, with the real programs against a local mock server. R3 and R8 were answered except for the Keychain. Method and results: [Phase 3 plan, section 2](../plans/PHASE_3.md#2-what-was-tested).
+R4, R5 and R6 were answered on 2026-12-24, for Linux and macOS, with the real programs against a local mock server. R3 and R8 were answered except for the Keychain. Method and results: [Phase 3 plan, section 2](../plans/PHASE_3.md#2-what-was-tested).
 
 | # | Item | Needed by |
 |---|---|---|

@@ -59,6 +59,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-24 | 3.7 S08 through the whole engine, and S02 with both real adapters | `905f564` |
 | 2026-12-24 | 3.7 Live smoke test, opt-in, not run yet | `f906c35` |
 | 2026-12-24 | Fixes found by the first CI runs with the real Claude program (Linux green) | `fa9f0be` |
+| 2026-12-24 | First macOS run: temporary files of Claude fixed, all green | `9d96338` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -101,8 +102,8 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 | Check | Result |
 |---|---|
 | Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux | Passed at `f6c2383`: 956 tests, 1 skipped |
-| CI, Linux, Node 22 and 24, with contract and sandbox tests | Passed at `fa9f0be` |
-| CI, macOS, Node 22 | **Not known yet.** The job was still waiting for a machine when this was written. See the checks on the pull request |
+| CI, Linux, Node 22 and 24, with contract and sandbox tests | Passed at `9d96338` |
+| CI, macOS, Node 22, with contract and sandbox tests | Passed at `9d96338` |
 | Contract tests: real Codex | 6 of 6, here and in CI |
 | Contract tests: real Claude, inside the sandbox | 8 of 8, only in CI. It was not started in the development container, which has a login of its own |
 | S08 | 45 failures of either provider, before and during a run. Each stops the job with its reason. None leads to another model, provider or way to pay, or to `READY_TO_MERGE` |
@@ -113,6 +114,7 @@ Changes to the design are listed in [the plan, section 3](plans/PHASE_3.md#3-cor
 
 - The sandbox needs `ripgrep` on Linux, and on Ubuntu 24.04 and later also a changed AppArmor setting. See [SECURITY.md](SECURITY.md#containment-by-platform).
 - Claude Code always reports some plugins that are part of the program (path `builtin`). Those are accepted, all others stop the run.
+- On macOS, Claude Code puts temporary files in `/tmp` whatever `TMPDIR` says. The sandbox blocked that, so `CLAUDE_CODE_TMPDIR` is set too.
 - Claude needs schemas without `$schema`, and tool search turned off, or it offers a tool that we did not ask for.
 - The engine checks both logins before the first run, so a wrong one costs no quota.
 

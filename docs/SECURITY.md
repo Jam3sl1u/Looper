@@ -76,8 +76,8 @@ Claude also needs its own config directory and login. The path hook stops the *a
 |---|---|---|
 | Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
 | Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap`, `socat` and `rg`, with user namespaces allowed |
-| Tested by us | Tests exist, not run yet | Yes (`packages/security/test/sandbox.test.ts`) |
-| Codex's own sandbox | Not yet | Our profile blocked writes, network and outside reads |
+| Tested by us | Yes, in CI (the same file) | Yes (`packages/security/test/sandbox.test.ts`) |
+| Codex's own sandbox | The same, in CI | Our profile blocked writes, network and outside reads |
 
 If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. 
 
@@ -119,7 +119,7 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 
 ## Residual risks
 
-1. **Codex keeps other files private only by its own sandbox.** With our permission profile, a real run on Linux could not read a file outside the worktree. This is not shown on macOS yet. Codex can read the repository's Git data, so a password written into a remote URL in `.git/config` could reach OpenAI. Use ReviewLoop only on **repositories you trust**.
+1. **Codex keeps other files private only by its own sandbox.** With our permission profile, the real program could not read a file outside the worktree, on Linux and macOS. Codex can read the repository's Git data, so a password written into a remote URL in `.git/config` could reach OpenAI. Use ReviewLoop only on **repositories you trust**.
 2. **Prompt injection cannot be fully prevented.** A hostile repository may get a bad change approved by the models. Reviewing the final diff yourself remains necessary.
 3. **Sandboxes are not virtual machines.** A kernel or Seatbelt flaw defeats them.
 4. **Approved setup commands with network access** can send out anything they can read in the worktree.
@@ -130,4 +130,4 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 
 ## Not claimed
 
-We do not claim that this is safe for untrusted repositories, that redaction is complete, or that any macOS control works, until tests listed here have run on a Mac.
+We do not claim that this is safe for untrusted repositories, or that redaction is complete. The macOS controls have run on CI machines only, with a dummy key. A login in the Keychain has not been tried.
