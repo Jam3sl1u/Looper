@@ -44,6 +44,8 @@ export const ProviderErrorKind = z.enum([
   'CANCELLED',
   'TRANSIENT',
   'CAPABILITY_MISSING',
+  'SANDBOX_UNAVAILABLE',
+  'POLICY_VIOLATION',
   'PROVIDER_ERROR',
 ]);
 export type ProviderErrorKind = z.infer<typeof ProviderErrorKind>;

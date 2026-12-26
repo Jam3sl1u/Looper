@@ -46,6 +46,7 @@ function makeEngine(
       checks: notUsed as EngineDeps['checks'],
       providers: {},
       prompts: notUsed as EngineDeps['prompts'],
+      redactor: notUsed as EngineDeps['redactor'],
       clock: world.clock,
       ids: world.ids,
       engineId: 'engine-1',

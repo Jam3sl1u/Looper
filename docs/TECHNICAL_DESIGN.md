@@ -96,7 +96,7 @@ New commits on the source branch **during** a job are normal, because the develo
 | `OSCILLATION`, `BROAD_EDIT` | Give guidance and retry, or cancel |
 | `AUTH_MODE_MISMATCH`, `NOT_AUTHENTICATED`, `AUTH_AMBIGUOUS` | Fix the login outside ReviewLoop, then resume |
 | `PAID_OVERAGE_DETECTED` | Allow overage for this job explicitly, or wait |
-| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, retry with the same one, or cancel |
+| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Retry with the same model, or start a new job with another one. A job keeps its configuration, because every result is tied to it |
 | `CAPABILITY_MISSING`, `SANDBOX_UNAVAILABLE` | Install the missing piece, then resume |
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
 | `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
@@ -317,6 +317,7 @@ CREATE TABLE stage_attempts (
   provider TEXT, requested_model TEXT, served_model TEXT, effort TEXT, auth_mode TEXT,
   pid INTEGER, process_started_at TEXT,
   error_code TEXT, error_detail TEXT,
+  transcript_sha256 TEXT REFERENCES artifacts(sha256),
   created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER,
   UNIQUE (job_id, stage, ordinal)
 ) STRICT;
@@ -674,7 +675,7 @@ export interface ProviderAdapter {
   readonly id: 'codex' | 'claude' | 'fake';
   capabilities(): ProviderCapabilities;
   /** No model call. Reports login mode, never credentials. */
-  checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
+  checkHealth(configured: BillingMode, signal: AbortSignal): Promise<ProviderHealth>;
   run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
 
@@ -697,6 +698,7 @@ export interface AgentRunRequest {
   prompt: { system: string; task: string };
   outputSchema: Record<string, unknown>; // JSON Schema
   billingMode: 'subscription' | 'apiKey';
+  allowPaidOverage: boolean; // only after the user allowed it for this job
   repair?: { sessionId: string; errors: string[] };
   onSpawn(process: { pid: number; startedAt: string } | null): void; // null: no process
 }
@@ -708,7 +710,8 @@ export interface AgentRunResult {
 export type ProviderErrorKind =
   | 'NOT_AUTHENTICATED' | 'AUTH_MODE_MISMATCH' | 'PAID_OVERAGE_DETECTED' | 'RATE_LIMITED'
   | 'MODEL_UNAVAILABLE' | 'EFFORT_UNSUPPORTED' | 'MODEL_SUBSTITUTED' | 'PROVIDER_REFUSED'
-  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING' | 'PROVIDER_ERROR';
+  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING'
+  | 'SANDBOX_UNAVAILABLE' | 'POLICY_VIOLATION' | 'PROVIDER_ERROR';
 ```
 
 Session, served model and usage arrive as events, so that a run that fails reports them too. Every failure is a `ProviderError` with a `kind` and, for a limit, `resetsAt`. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
@@ -717,10 +720,13 @@ Session, served model and usage arrive as events, so that a run that fails repor
 
 | Setting | Value |
 |---|---|
-| Launcher adds | `--ignore-user-config`, `--ignore-rules` |
+| Launcher adds | `--ignore-user-config`, `--ignore-rules`. It also waits for the engine before it starts Codex, and stops everything Codex started |
 | `model`, `modelReasoningEffort` | From the profile, always sent |
-| `sandboxMode`, `approvalPolicy` | `read-only`, `never` |
-| `webSearchMode`, `networkAccessEnabled` | `disabled`, `false` |
+| `sandboxMode` | **Never set.** It replaces the permission profile below by one that can read the whole disk |
+| `approvalPolicy` | `never` |
+| `webSearchMode` | `disabled` |
+| Permission profile | Read the worktree, its Git data and the Codex program. No writing and no network |
+| Output schema | Reduced to what strict mode accepts. Limits move into descriptions; Zod still enforces them |
 | Config overrides | `project_doc_max_bytes=0`; `forced_login_method="chatgpt"` only after the status check |
 | `env` | Allowlist: `PATH`, `HOME`, `USER`, `LANG`, `LC_*`, `TMPDIR`, `CODEX_HOME`, proxy and CA variables |
 
@@ -729,14 +735,16 @@ Session, served model and usage arrive as events, so that a run that fails repor
 | Setting | Value |
 |---|---|
 | `tools` | Planner: `Read`, `Glob`, `Grep`. Implementer: also `Edit`, `Write` |
-| `permissionMode` | Planner: `plan` if R5 passes, else `dontAsk`. Implementer: `dontAsk` with explicit allow rules |
-| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus the structured-output tool (R4) |
+| `permissionMode` | Planner: `plan`. Implementer: `dontAsk` with explicit allow rules |
+| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus `StructuredOutput`. A hook that fails also denies (`onFailure: 'block'`) |
 | `settingSources`, `strictMcpConfig`, `mcpServers`, `skills`, `plugins` | `[]`, `true`, `{}`, `[]`, `[]` |
 | `fallbackModel` | Never set |
-| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` |
-| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME` |
+| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` and under the same launcher as Codex. It may write to its own config directory, where it renews its login |
+| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME`. Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CODE_MAX_RETRIES=2` and `ENABLE_TOOL_SEARCH=false`. `TMPDIR` and `CLAUDE_CODE_TMPDIR` name a private directory |
 
-A `model_refusal_fallback` message, or a `modelUsage` key other than the requested model for the main run, gives `MODEL_SUBSTITUTED`. Claude Code may use small helper models internally, so Phase 3 must record which keys normally appear before this rule is enforced on them.
+The first message says which tools, servers, plugins, permission mode, model and kind of login are in use. If any of it differs from what was asked for, the run stops. Plugins with the path `builtin` are part of the program and accepted.
+
+A `model_refusal_fallback` message, or another model in a message of the main conversation, gives `MODEL_SUBSTITUTED`. A dated name of the same model does not. Claude Code may use small helper models internally, so other keys in `modelUsage` are only recorded as usage.
 
 ### Timeouts
 

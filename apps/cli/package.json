@@ -1,0 +1,12 @@
+{
+  "name": "@reviewloop/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "reviewloop": "./dist/main.js"
+  },
+  "dependencies": {
+    "@reviewloop/runtime": "workspace:*"
+  }
+}

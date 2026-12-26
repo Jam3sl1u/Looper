@@ -9,7 +9,10 @@ Size is relative (S, M, L), not a time estimate. Nothing has been built yet that
 - One commit per task below, or smaller. `pnpm check` (format, lint, typecheck, import boundaries, tests, build) passes on each.
 - Tests come with the code they cover. Default tests use no network, no credentials and no real provider binary.
 - Update [PROGRESS.md](PROGRESS.md) at each milestone.
-- Test suites: `unit` and `integration` in each package, `tests/e2e`, and `tests/live`, which runs only with `REVIEWLOOP_LIVE=1`.
+- Test suites:
+  - Default (`pnpm test`): each package, `tests/engine`, `tests/integration`, `tests/e2e`. Sets `REVIEWLOOP_NO_PROVIDERS=1`, so that no real provider program can be found.
+  - Contract (`pnpm test:contract`): the real provider programs against a local server, with a dummy key. The Claude part runs only where `CI` is set.
+  - Live (`pnpm test:live`): real accounts. Only with `REVIEWLOOP_LIVE=1`, and only after a question.
 
 ## Phase 1: Foundations
 
@@ -49,6 +52,8 @@ Detailed plan: [plans/PHASE_2.md](plans/PHASE_2.md). It splits these tasks into 
 ## Phase 3: Provider integration
 
 Goal: real adapters. Depends on: open items R1 to R9 and the user's Mac.
+
+Detailed plan: [plans/PHASE_3.md](plans/PHASE_3.md).
 
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
