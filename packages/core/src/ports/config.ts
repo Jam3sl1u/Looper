@@ -12,7 +12,7 @@ import { StorageError } from './error.js';
 const Command = z.object({
   name: z.string(),
   argv: z.array(z.string()).min(1),
-  network: z.boolean(),
+  network: z.union([z.boolean(), z.array(z.string())]),
   env: z.array(z.string()),
   timeout: z.number().positive().nullable(),
 });

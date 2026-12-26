@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declarationMap": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../config" },
+    { "path": "../contracts" },
+    { "path": "../core" },
+    { "path": "../git" },
+    { "path": "../provider-claude" },
+    { "path": "../provider-codex" },
+    { "path": "../security" },
+    { "path": "../storage" },
+    { "path": "../validation" }
+  ]
+}

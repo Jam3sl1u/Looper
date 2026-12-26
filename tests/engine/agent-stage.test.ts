@@ -6,7 +6,7 @@ import {
   ReviewResult,
   type UsageRecord,
 } from '@reviewloop/contracts';
-import { createEngineWith } from '@reviewloop/core';
+import { createEngineWith, MAX_TRANSCRIPT_CHARS } from '@reviewloop/core';
 import { createPromptRenderer } from '@reviewloop/config';
 import type { AgentRunRequest } from '@reviewloop/core/ports';
 import {
@@ -16,6 +16,7 @@ import {
   type FakeProviderOptions,
   type FakeStep,
 } from '@reviewloop/provider-fake';
+import { createRedactor } from '@reviewloop/security';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,6 +49,7 @@ async function setup(steps: FakeStep[], options: Partial<FakeProviderOptions> = 
       checks: { sandbox: 'none', run: () => Promise.reject(new Error('unused')) },
       providers: { codex: provider },
       prompts: createPromptRenderer({ token: () => `code${++codes}` }),
+      redactor: createRedactor({ TEST_SECRET: 'hunter2hunter2' }),
       clock: world.clock,
       ids: world.ids,
       engineId: 'e1',
@@ -203,6 +205,41 @@ describe('an invalid report', () => {
   });
 });
 
+describe('the transcript', () => {
+  const say = (text: string): AgentEvent => ({ kind: 'message', text });
+  const read = (t: Awaited<ReturnType<typeof setup>>) => {
+    const sha256 = t.attempts()[0]?.transcriptSha256 ?? '';
+    return {
+      text: new TextDecoder().decode(t.storage.artifacts.get(sha256)),
+      info: t.storage.artifacts.info(sha256),
+    };
+  };
+
+  it('keeps what the agent said and did, without secrets', async () => {
+    const events: AgentEvent[] = [
+      say('The password is hunter2hunter2.'),
+      { kind: 'tool', name: 'Read', summary: 'src/app.ts' },
+      { kind: 'warning', message: 'slow' },
+    ];
+    const t = await setup([{ ...good, events }]);
+    await t.run();
+    const { text, info } = read(t);
+    expect(text).toBe(
+      'The password is [redacted:environment].\n\n[Read] src/app.ts\n\n[warning] slow',
+    );
+    expect(info).toMatchObject({ kind: 'transcript', redacted: true, truncated: false });
+  });
+
+  it('is kept for a run that failed, and is limited in size', async () => {
+    const long = say('x'.repeat(MAX_TRANSCRIPT_CHARS - 1));
+    const t = await setup([{ ...failure('PROVIDER_ERROR'), events: [long, say('abc'), say('d')] }]);
+    await t.run();
+    const { text, info } = read(t);
+    expect(text.endsWith('x\n\na')).toBe(true);
+    expect(info).toMatchObject({ truncated: true });
+  });
+});
+
 describe('a provider failure', () => {
   const expected: Record<ProviderErrorKind, string> = {
     NOT_AUTHENTICATED: 'NOT_AUTHENTICATED',
@@ -218,6 +255,8 @@ describe('a provider failure', () => {
     CANCELLED: 'PROVIDER_ERROR',
     TRANSIENT: 'PROVIDER_ERROR',
     CAPABILITY_MISSING: 'CAPABILITY_MISSING',
+    SANDBOX_UNAVAILABLE: 'SANDBOX_UNAVAILABLE',
+    POLICY_VIOLATION: 'POLICY_VIOLATION',
     PROVIDER_ERROR: 'PROVIDER_ERROR',
   };
 

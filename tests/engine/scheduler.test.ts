@@ -46,6 +46,7 @@ function makeEngine(
       checks: notUsed as EngineDeps['checks'],
       providers: {},
       prompts: notUsed as EngineDeps['prompts'],
+      redactor: notUsed as EngineDeps['redactor'],
       clock: world.clock,
       ids: world.ids,
       engineId: 'engine-1',
@@ -363,6 +364,15 @@ describe('leases', () => {
     await running;
     expect(storage.jobs.get(id)?.state).toBe('BLOCKED');
   });
+});
+
+it('can work on one job only, and leaves older ones alone', async () => {
+  const { world, storage, request } = start();
+  const engine = makeEngine(world, storage, finish);
+  const [older, wanted] = [engine.start(request), engine.start(request)];
+  await engine.run(never, { untilIdle: true, jobId: wanted.id });
+  expect(storage.jobs.get(older.id)?.state).toBe('QUEUED');
+  expect(storage.jobs.get(wanted.id)?.state).toBe('BLOCKED');
 });
 
 it('uses the settings that the job was started with', async () => {

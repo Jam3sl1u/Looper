@@ -12,6 +12,8 @@ const RUNNABLE: readonly JobState[] = ['QUEUED', ...WORK_STATES];
 export interface RunOptions {
   /** Return when every job waits for the user or has ended, instead of waiting for new jobs. */
   readonly untilIdle?: boolean;
+  /** Work on this job only. Others stay as they are. */
+  readonly jobId?: string;
 }
 
 export interface Scheduler {
@@ -51,10 +53,10 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
   }
 
   /** Starts what can start. Returns whether a job is left that could run later. */
-  function startJobs(): boolean {
+  function startJobs(only: string | undefined): boolean {
     const jobs = deps.store.jobs
       .list({ states: RUNNABLE, limit: MAX_WAITING_JOBS })
-      .filter((job) => !running.has(job.id))
+      .filter((job) => !running.has(job.id) && (only === undefined || job.id === only))
       .sort(byPriority);
     let left = false;
     for (const job of jobs) {
@@ -70,7 +72,7 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
     stop(jobId) {
       running.get(jobId)?.controller.abort('command' satisfies StopReason);
     },
-    async run(signal, { untilIdle = false } = {}) {
+    async run(signal, { untilIdle = false, jobId } = {}) {
       if (active) throw new Error('the engine already runs');
       active = true;
       failures.length = 0;
@@ -80,7 +82,7 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
           wakeUp = () => {
             pause.abort();
           };
-          const left = startJobs();
+          const left = startJobs(jobId);
           if (untilIdle && running.size === 0 && !left) break;
           await deps.clock
             .sleep(POLL_MS, AbortSignal.any([signal, pause.signal]))

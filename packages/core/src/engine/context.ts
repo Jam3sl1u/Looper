@@ -11,6 +11,8 @@ import type { EngineDeps, RunContext } from './types.js';
 import { pinsOf, worktreeOf } from './worktree.js';
 
 const MAX_LOG_CHARS = 20_000;
+const MAX_CONVENTIONS_CHARS = 20_000;
+const CONVENTIONS = ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md'];
 
 const TASKS: Readonly<Record<AgentRole, string>> = {
   initialReview: 'Review the branch in this directory.',
@@ -87,6 +89,24 @@ export function answersSection(questions: readonly QuestionRecord[]): UntrustedS
       ),
     },
   ];
+}
+
+/**
+ * How the project wants its code, in its own words. Read from the base, so that the branch under
+ * review cannot change what it is judged by.
+ */
+export async function conventionsSections(
+  { workspace }: Pick<RunContext, 'workspace'>,
+  job: JobRecord,
+): Promise<UntrustedSection[]> {
+  const files = await workspace.readFiles(worktreeOf(job), pinsOf(job).baseCommit, CONVENTIONS);
+  return CONVENTIONS.flatMap((name) => {
+    const text = files.get(name)?.trim() ?? '';
+    if (text === '') return [];
+    const isCut = text.length > MAX_CONVENTIONS_CHARS;
+    const content = isCut ? `${text.slice(0, MAX_CONVENTIONS_CHARS)}\n[cut]` : text;
+    return [{ title: `Conventions of the project: ${name}`, content }];
+  });
 }
 
 export async function diffSection(

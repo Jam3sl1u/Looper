@@ -60,6 +60,8 @@ export const AttemptRecord = z.strictObject({
   processStartedAt: z.string().nullable(),
   errorCode: z.string().nullable(),
   errorDetail: z.string().nullable(),
+  /** What the agent said and did, redacted. */
+  transcriptSha256: Sha256.nullable(),
   createdAt: Timestamp,
   startedAt: Timestamp.nullable(),
   finishedAt: Timestamp.nullable(),

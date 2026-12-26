@@ -1,0 +1,23 @@
+{
+  "name": "@reviewloop/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@reviewloop/config": "workspace:*",
+    "@reviewloop/contracts": "workspace:*",
+    "@reviewloop/core": "workspace:*",
+    "@reviewloop/git": "workspace:*",
+    "@reviewloop/provider-claude": "workspace:*",
+    "@reviewloop/provider-codex": "workspace:*",
+    "@reviewloop/security": "workspace:*",
+    "@reviewloop/storage": "workspace:*",
+    "@reviewloop/validation": "workspace:*"
+  }
+}

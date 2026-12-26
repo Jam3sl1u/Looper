@@ -131,12 +131,23 @@ const EnvName = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be the name of a variable, not a value');
 
+/** Exact, or everything below a domain. Never everything below a whole top-level domain. */
+const Host = z
+  .string()
+  .max(200)
+  .regex(
+    /^(\*\.[a-z0-9-]+\.|([a-z0-9-]+\.)*)[a-z0-9-]+(:[1-9]\d{0,4})?$/i,
+    'must be a host such as example.com, *.example.com or example.com:443',
+  );
+/** `true` allows the public package registries. A list allows these hosts instead. */
+const Network = z.union([z.boolean(), z.array(Host).min(1).max(50)]);
+
 const commandFields = {
   name: CommandName,
   argv: Argv.optional(),
   shell: z.literal(true).optional(),
   command: Text.min(1).max(4000).optional(),
-  network: z.boolean().default(false),
+  network: Network.default(false),
   env: z.array(EnvName).max(50).default([]),
   timeout: Duration.nullable().default(null),
 };

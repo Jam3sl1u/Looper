@@ -96,7 +96,7 @@ New commits on the source branch **during** a job are normal, because the develo
 | `OSCILLATION`, `BROAD_EDIT` | Give guidance and retry, or cancel |
 | `AUTH_MODE_MISMATCH`, `NOT_AUTHENTICATED`, `AUTH_AMBIGUOUS` | Fix the login outside ReviewLoop, then resume |
 | `PAID_OVERAGE_DETECTED` | Allow overage for this job explicitly, or wait |
-| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, retry with the same one, or cancel |
+| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Retry with the same model, or start a new job with another one. A job keeps its configuration, because every result is tied to it |
 | `CAPABILITY_MISSING`, `SANDBOX_UNAVAILABLE` | Install the missing piece, then resume |
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
 | `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
@@ -317,6 +317,7 @@ CREATE TABLE stage_attempts (
   provider TEXT, requested_model TEXT, served_model TEXT, effort TEXT, auth_mode TEXT,
   pid INTEGER, process_started_at TEXT,
   error_code TEXT, error_detail TEXT,
+  transcript_sha256 TEXT REFERENCES artifacts(sha256),
   created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER,
   UNIQUE (job_id, stage, ordinal)
 ) STRICT;
@@ -674,7 +675,7 @@ export interface ProviderAdapter {
   readonly id: 'codex' | 'claude' | 'fake';
   capabilities(): ProviderCapabilities;
   /** No model call. Reports login mode, never credentials. */
-  checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
+  checkHealth(configured: BillingMode, signal: AbortSignal): Promise<ProviderHealth>;
   run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
 
@@ -697,6 +698,7 @@ export interface AgentRunRequest {
   prompt: { system: string; task: string };
   outputSchema: Record<string, unknown>; // JSON Schema
   billingMode: 'subscription' | 'apiKey';
+  allowPaidOverage: boolean; // only after the user allowed it for this job
   repair?: { sessionId: string; errors: string[] };
   onSpawn(process: { pid: number; startedAt: string } | null): void; // null: no process
 }
@@ -708,7 +710,8 @@ export interface AgentRunResult {
 export type ProviderErrorKind =
   | 'NOT_AUTHENTICATED' | 'AUTH_MODE_MISMATCH' | 'PAID_OVERAGE_DETECTED' | 'RATE_LIMITED'
   | 'MODEL_UNAVAILABLE' | 'EFFORT_UNSUPPORTED' | 'MODEL_SUBSTITUTED' | 'PROVIDER_REFUSED'
-  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING' | 'PROVIDER_ERROR';
+  | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING'
+  | 'SANDBOX_UNAVAILABLE' | 'POLICY_VIOLATION' | 'PROVIDER_ERROR';
 ```
 
 Session, served model and usage arrive as events, so that a run that fails reports them too. Every failure is a `ProviderError` with a `kind` and, for a limit, `resetsAt`. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
@@ -717,10 +720,13 @@ Session, served model and usage arrive as events, so that a run that fails repor
 
 | Setting | Value |
 |---|---|
-| Launcher adds | `--ignore-user-config`, `--ignore-rules` |
+| Launcher adds | `--ignore-user-config`, `--ignore-rules`. It also waits for the engine before it starts Codex, and stops everything Codex started |
 | `model`, `modelReasoningEffort` | From the profile, always sent |
-| `sandboxMode`, `approvalPolicy` | `read-only`, `never` |
-| `webSearchMode`, `networkAccessEnabled` | `disabled`, `false` |
+| `sandboxMode` | **Never set.** It replaces the permission profile below by one that can read the whole disk |
+| `approvalPolicy` | `never` |
+| `webSearchMode` | `disabled` |
+| Permission profile | Read the worktree, its Git data and the Codex program. No writing and no network |
+| Output schema | Reduced to what strict mode accepts. Limits move into descriptions; Zod still enforces them |
 | Config overrides | `project_doc_max_bytes=0`; `forced_login_method="chatgpt"` only after the status check |
 | `env` | Allowlist: `PATH`, `HOME`, `USER`, `LANG`, `LC_*`, `TMPDIR`, `CODEX_HOME`, proxy and CA variables |
 
@@ -729,14 +735,16 @@ Session, served model and usage arrive as events, so that a run that fails repor
 | Setting | Value |
 |---|---|
 | `tools` | Planner: `Read`, `Glob`, `Grep`. Implementer: also `Edit`, `Write` |
-| `permissionMode` | Planner: `plan` if R5 passes, else `dontAsk`. Implementer: `dontAsk` with explicit allow rules |
-| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus the structured-output tool (R4) |
+| `permissionMode` | Planner: `plan`. Implementer: `dontAsk` with explicit allow rules |
+| `hooks.PreToolUse` | Deny by default; allow listed tools after the path check, plus `StructuredOutput`. A hook that fails also denies (`onFailure: 'block'`) |
 | `settingSources`, `strictMcpConfig`, `mcpServers`, `skills`, `plugins` | `[]`, `true`, `{}`, `[]`, `[]` |
 | `fallbackModel` | Never set |
-| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` |
-| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME` |
+| `spawnClaudeCodeProcess` | Starts the process inside `SandboxRunner` and under the same launcher as Codex. It may write to its own config directory, where it renews its login |
+| `env` | Allowlist as above, with `CLAUDE_CONFIG_DIR` in place of `CODEX_HOME`. Adds `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CODE_MAX_RETRIES=2` and `ENABLE_TOOL_SEARCH=false`. `TMPDIR` and `CLAUDE_CODE_TMPDIR` name a private directory |
 
-A `model_refusal_fallback` message, or a `modelUsage` key other than the requested model for the main run, gives `MODEL_SUBSTITUTED`. Claude Code may use small helper models internally, so Phase 3 must record which keys normally appear before this rule is enforced on them.
+The first message says which tools, servers, plugins, permission mode, model and kind of login are in use. If any of it differs from what was asked for, the run stops. Plugins with the path `builtin` are part of the program and accepted.
+
+A `model_refusal_fallback` message, or another model in a message of the main conversation, gives `MODEL_SUBSTITUTED`. A dated name of the same model does not. Claude Code may use small helper models internally, so other keys in `modelUsage` are only recorded as usage.
 
 ### Timeouts
 
@@ -744,17 +752,21 @@ Planning and reviews 30 minutes, implementation 45, each check 15, setup 15, hea
 
 ## 12. Git
 
-Every call uses `execFile` with an argument array, `--` before paths, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, and `-c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.fsmonitor=false`. Diffs add `--no-ext-diff --no-textconv`. Refs from users are resolved with `rev-parse --verify --end-of-options <ref>^{commit}` and used only as hashes after that.
+Every call uses `execFile` with an argument array, `--` before paths, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, and `-c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.fsmonitor=false`. It also gives every configured filter driver an empty command, because a `.gitattributes` file in the repository could otherwise start one, turns off automatic maintenance, and ignores replace refs. Diffs add `--no-ext-diff --no-textconv`. Refs from users are resolved with `rev-parse --verify --end-of-options <ref>^{commit}` and used only as hashes after that.
 
 **Preparation**
 
 1. Resolve the canonical root and the shared Git directory.
-2. Reject: bare repositories, unborn HEAD, an operation in progress, submodules, LFS filters, a missing base ref, or a shallow clone without a merge base. Each has its own error code.
+2. Reject: bare repositories, unborn HEAD, an operation in progress, submodules, LFS and required filters, partial clones, a missing base ref, a branch with nothing new, or no merge base (for a shallow clone with the remedy). Each has its own error code.
 3. Detached HEAD is allowed for review. Apply then needs an explicit target.
 4. Pin source, base and merge base. A dirty workspace only adds a warning listing how many files are not reviewed.
 5. `git worktree add -b reviewloop/job-<id> <data>/worktrees/<job-id> <source-commit>`.
 
-**Checkpoint:** stage exactly the inspected paths, commit as `ReviewLoop <reviewloop@localhost>`, with trailers:
+**Record:** before Git creates the worktree, ReviewLoop writes `<data>/worktrees/<job-id>.json` with root, Git directories, branch and source commit. It proves who made the worktree. Every later call takes the Git directory from it, passes `--git-dir` and `--work-tree`, and first checks that the `.git` file is unchanged. A command in the worktree can therefore not redirect Git.
+
+**Snapshot:** every file is read again each time, because Git compares file times only by the second and a command could hide a change. A repository inside the worktree is `AMBIGUOUS_STATE`.
+
+**Checkpoint:** `write-tree`, `commit-tree` as `ReviewLoop <reviewloop@localhost>`, `update-ref` with the expected old commit. No hook, editor or signature can take part. Trailers:
 
 ```text
 ReviewLoop-Job: job_...
@@ -784,11 +796,13 @@ checks:
 ```
 
 - Commands are argument arrays. A shell string needs an explicit `shell: true` and its own approval.
-- Each distinct command needs one approval per repository, keyed by a hash of argv, network flag and working directory.
-- Environment: `PATH`, `LANG`, `CI=1`, a private `HOME` and `TMPDIR`, plus names the user lists. No provider or cloud credentials.
+- Commands in the user's own configuration are approved by being there. Each distinct command that a **repository** proposes needs one approval per repository, keyed by a hash of argv, network and working directory. Until Phase 5 such commands are shown and not run.
+- Network: none by default. `network: true` allows the public package registries. A list of hosts allows these instead.
+- Environment: `PATH`, `LANG`, `CI=1`, a private `HOME` for the job and a private `TMPDIR` for the command, plus names the user lists. No provider or cloud credentials.
 - Files: write to the worktree and private directories. Reads of known credential locations are denied. The shared Git directory is read-only.
-- Logs: 10 MB per stream kept as head and tail, redacted, then stored as artifacts.
-- **Failure signature:** check name, exit class and normalized failing-test names where the output format is known (JUnit XML, TAP, Vitest or Jest JSON). Otherwise only the check name and exit code. In that case a check failing both before and after counts as pre-existing, and the result is marked `comparison: coarse` so that nobody mistakes it for a precise comparison.
+- Logs: both streams in one log, the first and last 1.5 MB, redacted, then stored as artifacts. Whole lines only, because half a secret is not recognized.
+- Exit codes 126 and 127, or a missing program, are `ERROR`: something is not installed, which says nothing about the code.
+- **Failure signature:** exit code and names of failing tests, if standard output is a complete report in a known format (JUnit XML, TAP, Vitest or Jest JSON) of at most 8 MB. A failure is pre-existing if every failing test also failed on the source with the same exit code. Otherwise the signature is check name, outcome and exit code. A check that fails the same way before and after then counts as pre-existing, and the result is marked `comparison: coarse` so that nobody mistakes it for a precise comparison.
 
 ## 14. Configuration and prompts
 
@@ -897,7 +911,7 @@ Notifications fire for: question, approval, rate limit, blocked, failed, ready, 
 
 ## 18. Observability
 
-- Pino JSON logs with `jobId`, `attemptId`, `stage` and `requestId`. Rotated at 10 MB, 5 files.
+- `reviewloop.log`: one JSON object per line with time, event, job, attempt and states. Redacted, 5 files of 10 MB. Never prompts, answers, output or code.
 - Metrics come from the database: durations, iterations, findings by outcome, retries, check failures, human wait time, and usage where reported. Missing usage shows as "not reported", never estimated.
 - `reviewloop doctor --report` writes a bundle with versions, config (secrets removed), states and error codes, and no source code or prompts.
 - Langfuse is not included. If added later, it is an opt-in adapter.

@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: design. No control here has been built or tested. Phase 10 repeats this review against the real code.
+Status: the controls for agents, Git, checks, logs and stored files are built and tested, with scripted agents (Phases 3 and 4). Approvals, applying results, the daemon and its API are still design. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 
@@ -61,7 +61,7 @@ flowchart LR
 
 | Stage | Read files | Write files | Run commands | Network |
 |---|---|---|---|---|
-| Codex reviews | **Whole disk, as the user** (see risk 1) | None | Read-only, chosen by Codex, in its sandbox | Provider only; commands have none |
+| Codex reviews | Worktree, the repository's Git data, system programs (see risk 1) | None | Read-only, chosen by Codex, in its sandbox | Provider only; commands have none |
 | Claude planning | Worktree | None | None | Provider only |
 | Claude implementation | Worktree | Worktree except `.git` | None | Provider only |
 | Setup | Worktree, toolchain | Worktree, private temp and home | Approved | Only if approved |
@@ -75,11 +75,23 @@ Claude also needs its own config directory and login. The path hook stops the *a
 | | macOS (primary) | Linux |
 |---|---|---|
 | Mechanism | Seatbelt through `sandbox-exec` | bubblewrap |
-| Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap` and `socat`, with user namespaces allowed |
-| Tested by us | Not yet | Not yet |
-| Codex's own sandbox | Not yet | Default profile blocked writes and network, allowed outside reads |
+| Prerequisites | None. Apple marks `sandbox-exec` deprecated, but it still ships | `bwrap`, `socat` and `rg`, with user namespaces allowed |
+| Tested by us | Yes, in CI (the same file) | Yes (`packages/security/test/sandbox.test.ts`) |
+| Codex's own sandbox | The same, in CI | Our profile blocked writes, network and outside reads |
 
-If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists.
+If the mechanism is missing, stages that need it do not run (`SANDBOX_UNAVAILABLE`). `doctor` runs a real escape attempt (write outside, read a decoy secret, open a connection) instead of only checking that the program exists. 
+
+Ubuntu 24.04 and later restrict user namespaces through AppArmor, and then no command runs in the sandbox. `doctor` reports that. This lifts the restriction until the next start of the machine, **for all programs**:
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+If a profile for bubblewrap is installed, it must be removed too:
+
+```bash
+sudo apparmor_parser --remove /etc/apparmor.d/bwrap-userns-restrict
+```
 
 ## Data leaving the machine
 
@@ -96,7 +108,7 @@ There is no telemetry. ReviewLoop itself contacts no other service.
 
 - Provider tokens are never read, copied, logged or stored.
 - The API token is stored with mode `0600`, compared in constant time, replaced on each daemon start, and never placed in a URL, log or command line.
-- Redaction runs before storage. It covers known token formats, private keys, `Authorization` headers and values of secret-looking environment variables. It is best effort and will miss unknown formats.
+- Redaction runs before agent transcripts, provider errors and check logs are stored or shown. Prompts and reports are stored as they were exchanged, in the private data directory, and marked as not redacted. Redaction covers known token formats, private keys, `Authorization` headers and values of secret-looking environment variables. It is best effort and will miss unknown formats.
 - Tracked files that look like secrets produce a warning before the first provider call.
 
 ## Approvals
@@ -107,15 +119,16 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 
 ## Residual risks
 
-1. **Codex can read files outside the repository.** Tested on Linux with the default profile. An injected instruction could make it read a credential file, which would then be sent to OpenAI. Its commands have no network, so data goes only to the provider. R6 looks for a stricter profile. Until that is solved, `doctor` and the first-use notice state this, and ReviewLoop should be used only on **repositories you trust**.
+1. **Codex keeps other files private only by its own sandbox.** With our permission profile, the real program could not read a file outside the worktree, on Linux and macOS. Codex can read the repository's Git data, so a password written into a remote URL in `.git/config` could reach OpenAI. Use ReviewLoop only on **repositories you trust**.
 2. **Prompt injection cannot be fully prevented.** A hostile repository may get a bad change approved by the models. Reviewing the final diff yourself remains necessary.
 3. **Sandboxes are not virtual machines.** A kernel or Seatbelt flaw defeats them.
-4. **Approved setup commands with network access** can send out anything they can read in the worktree.
+4. **Setup and check commands with network access** can send out anything they can read in the worktree, but only to the public package registries or the hosts that the user lists.
 5. **Paid overage** is noticed only after a run reports it.
 6. **Codex does not report which model served a run**, so substitution there cannot be detected.
 7. **Other processes of the same user** can read the API token and database.
 8. **Provider terms** may change. The current mode is for personal use only.
+9. **On macOS, a check can leave a process behind** if it starts its own session. The sandbox still holds it.
 
 ## Not claimed
 
-We do not claim that this is safe for untrusted repositories, that redaction is complete, or that any macOS control works, until tests listed here have run on a Mac.
+We do not claim that this is safe for untrusted repositories, or that redaction is complete. The macOS controls have run on CI machines only, with a dummy key. A login in the Keychain has not been tried.

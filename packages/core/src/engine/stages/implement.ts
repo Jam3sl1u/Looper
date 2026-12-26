@@ -10,6 +10,7 @@ import { applyEvent, type ChangeOptions, inRun } from '../commit.js';
 import {
   answersSection,
   checksSection,
+  conventionsSections,
   findingsSection,
   reportSection,
   trustedContext,
@@ -118,6 +119,7 @@ export const implement: StageHandler = async (context, job) => {
     timeoutMs: config.timeouts.implementation,
     context: trustedContext(context, job, 'implementation', before),
     untrusted: [
+      ...(await conventionsSections(context, job)),
       reportSection('The plan', plan.plan),
       ...findingsSection(
         context,

@@ -1,3 +1,4 @@
+export { MAX_TRANSCRIPT_CHARS } from './agent-stage.js';
 export {
   createEngine,
   createEngineWith,
