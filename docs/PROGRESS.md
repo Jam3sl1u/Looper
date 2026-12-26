@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 4, Git and vertical slice. The [technical plan](plans/PHASE_4.md) is written; building has not started.
+**Current phase:** 4, Git and vertical slice. Being built on `claude/phase-4-git-and-vertical-slice`, after its [technical plan](plans/PHASE_4.md).
 
 **Phase 3 is not in `main` yet.** [Pull request 4](https://github.com/Jam3sl1u/Looper/pull/4) was merged into the Phase 2 branch, after that branch had been squashed into `main` with [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3). The Phase 4 branch contains it, and its pull request will bring it into `main`.
 
@@ -63,6 +63,8 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-24 | Fixes found by the first CI runs with the real Claude program (Linux green) | `fa9f0be` |
 | 2026-12-24 | First macOS run: temporary files of Claude fixed, all green | `9d96338` |
 | 2026-12-26 | Phase 3 merged into the Phase 4 branch, content identical to pull request 4 | `f976fa8` |
+| 2026-12-26 | Phase 4 technical plan | `9dbbdcc` |
+| 2026-12-26 | 4.1 Git with fixed settings: no hooks, filters or replace refs (7 tests) | `2dd8de1` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 

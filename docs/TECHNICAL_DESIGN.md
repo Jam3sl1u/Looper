@@ -752,12 +752,12 @@ Planning and reviews 30 minutes, implementation 45, each check 15, setup 15, hea
 
 ## 12. Git
 
-Every call uses `execFile` with an argument array, `--` before paths, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, and `-c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.fsmonitor=false`. Diffs add `--no-ext-diff --no-textconv`. Refs from users are resolved with `rev-parse --verify --end-of-options <ref>^{commit}` and used only as hashes after that.
+Every call uses `execFile` with an argument array, `--` before paths, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, and `-c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.fsmonitor=false`. It also gives every configured filter driver an empty command, because a `.gitattributes` file in the repository could otherwise start one, turns off automatic maintenance, and ignores replace refs. Diffs add `--no-ext-diff --no-textconv`. Refs from users are resolved with `rev-parse --verify --end-of-options <ref>^{commit}` and used only as hashes after that.
 
 **Preparation**
 
 1. Resolve the canonical root and the shared Git directory.
-2. Reject: bare repositories, unborn HEAD, an operation in progress, submodules, LFS filters, a missing base ref, or a shallow clone without a merge base. Each has its own error code.
+2. Reject: bare repositories, unborn HEAD, an operation in progress, submodules, LFS and required filters, partial clones, a missing base ref, a branch with nothing new, or no merge base (for a shallow clone with the remedy). Each has its own error code.
 3. Detached HEAD is allowed for review. Apply then needs an explicit target.
 4. Pin source, base and merge base. A dirty workspace only adds a warning listing how many files are not reviewed.
 5. `git worktree add -b reviewloop/job-<id> <data>/worktrees/<job-id> <source-commit>`.
