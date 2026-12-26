@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: design. No control here has been built or tested. Phase 10 repeats this review against the real code.
+Status: the controls for agents, Git, checks, logs and stored files are built and tested, with scripted agents (Phases 3 and 4). Approvals, applying results, the daemon and its API are still design. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 
@@ -127,6 +127,7 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 6. **Codex does not report which model served a run**, so substitution there cannot be detected.
 7. **Other processes of the same user** can read the API token and database.
 8. **Provider terms** may change. The current mode is for personal use only.
+9. **On macOS, a check can leave a process behind** if it starts its own session. The sandbox still holds it.
 
 ## Not claimed
 

@@ -911,7 +911,7 @@ Notifications fire for: question, approval, rate limit, blocked, failed, ready, 
 
 ## 18. Observability
 
-- Pino JSON logs with `jobId`, `attemptId`, `stage` and `requestId`. Rotated at 10 MB, 5 files.
+- `reviewloop.log`: one JSON object per line with time, event, job, attempt and states. Redacted, 5 files of 10 MB. Never prompts, answers, output or code.
 - Metrics come from the database: durations, iterations, findings by outcome, retries, check failures, human wait time, and usage where reported. Missing usage shows as "not reported", never estimated.
 - `reviewloop doctor --report` writes a bundle with versions, config (secrets removed), states and error codes, and no source code or prompts.
 - Langfuse is not included. If added later, it is an opt-in adapter.

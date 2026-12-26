@@ -1,12 +1,12 @@
 # Progress
 
-**Current phase:** 4, Git and vertical slice. Being built on `claude/phase-4-git-and-vertical-slice`, after its [technical plan](plans/PHASE_4.md).
+**Current phase:** 4, Git and vertical slice. Built, in review in [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5). Work stops here until the go-ahead for Phase 5.
 
 **Phase 3 is not in `main` yet.** [Pull request 4](https://github.com/Jam3sl1u/Looper/pull/4) was merged into the Phase 2 branch, after that branch had been squashed into `main` with [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3). The Phase 4 branch contains it, and its pull request will bring it into `main`.
 
 **Integration with real accounts is unproven.** The real Codex and Claude programs have run, but only against a local server with a dummy key. No model has been called. Only the user can change that, with [the manual smoke test](research/PROVIDER_CAPABILITIES.md#7-manual-smoke-test-macos).
 
-Nothing can review a real branch yet: Git and checks are still simulated (Phase 4).
+`reviewloop start` reviews a real branch with real Git and real checks. Only the models were scripted in every run so far.
 
 ## Completed
 
@@ -75,6 +75,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-26 | 4.4 `reviewloop start` and `resume` (24 tests) | `625b6df` |
 | 2026-12-26 | 4.5 S01, S02, S03 and stop and resume through the command line, with real Git and real checks (5 tests) | `b1bc7d4` |
 | 2026-12-26 | 4.5 S07, S10 and S14: known and new failures, a dirty checkout that stays byte-identical, a hostile repository (7 tests) | `4355ca9` |
+| 2026-12-26 | 4.5 Tests for two second layers in Git, found missing by breaking the code on purpose | `8511644` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -141,6 +142,28 @@ Open items of the research, now:
 | R1, R2, R7, R9 | Open. R1, R2 and R7 are answered by the live test |
 | R3, R8 | Open for the Keychain, which only the user's Mac can show |
 
+## Phase 4 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux, Node 22 | Passed at `8511644`: 1134 tests, 1 skipped |
+| CI | Linux, Node 22 and 24: passed at `4355ca9`. macOS: first run stopped tests at 5 seconds, so the limit was raised; see the checks on the pull request |
+| `reviewloop start` on a repository with a seeded defect | Ready after one fix, on its own branch. Real Git, real checks in the sandbox, scripted agents |
+| The user's checkout | Byte-identical after a job, with a stash, a different index, changed, untracked and ignored files, and a hook. New are only our branch, objects and the worktree entry |
+| Hostile repository | Filters, a script that tries 11 ways out of the sandbox, commands proposed by the repository, instructions in `AGENTS.md`: none had an effect |
+| Built program as its own process | Tried by hand up to the login check, with providers turned off |
+| Broken on purpose | 13 bugs. 11 were caught at once. The other two (an update of the branch without its old value, use of the `.git` file) were hidden by an earlier check and now have their own tests |
+| Real accounts | **Not run** |
+
+Changes to the design are listed in [the plan, section 3](plans/PHASE_4.md#3-corrections-to-the-design). Found while building:
+
+- Git notices a changed file by its times, which it compares only by the second. Every snapshot therefore reads all files again.
+- Filter names can contain `=`, which `git -c` cannot express. Filters are turned off through the environment instead.
+- A check that failed before the review still needs the user's word before the job is ready, as the build plan demands. Until approvals exist (5.1), such a job ends in `AWAITING_APPROVAL` with its result on the branch.
+- After a crash or `SIGKILL`, `resume` can wait up to a minute for the lease of the ended engine.
+
+Not in this phase, as planned: answers, approvals and remedies on the command line, running commands that a repository proposes, applying a result, cleanup of worktrees.
+
 ## User decisions
 
 | Date | Decision |
@@ -155,7 +178,7 @@ Open items of the research, now:
 
 ## Open
 
-- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Phase 4 does not change this. Calling the real `git` directly could help
+- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Calling the real `git` directly could help
 - R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
@@ -164,5 +187,6 @@ Open items of the research, now:
 
 ## Next
 
-1. Phase 4, as planned in [PHASE_4.md](plans/PHASE_4.md).
-2. The user runs the manual smoke test on their Mac.
+1. The user reviews and merges [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), which brings Phase 3 into `main` too.
+2. The user runs the manual smoke test, and then `reviewloop start` on a small repository.
+3. Phase 5, after the go-ahead: its technical plan first.

@@ -2,7 +2,7 @@
 
 A local engine that has one AI provider review a Git branch, another plan and make the fixes, runs your checks, and repeats until the branch is ready or needs you. Your own checkout is never touched.
 
-> **Status: early development.** The engine runs the whole loop, but only against simulated agents, Git and checks in tests. It cannot review a real branch yet. See [progress](docs/PROGRESS.md).
+> **Status: early development.** `reviewloop start` reviews and fixes a real branch, with real Git and your own checks. In tests this works with scripted agents. **It has not been run with real accounts yet**, and it cannot take answers or approvals yet. See [progress](docs/PROGRESS.md).
 
 - Reviews: Codex. Planning and fixes: Claude.
 - Uses the Codex and Claude logins you already have on your machine. Never switches to paid API billing by itself.
@@ -26,6 +26,34 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
+## Use
+
+ReviewLoop runs from a checkout of this repository (see [Development](#development)). First check that everything is there. This calls no model:
+
+```bash
+pnpm reviewloop doctor
+```
+
+Say which commands must pass, in `~/.config/reviewloop/config.yaml`:
+
+```yaml
+version: 1
+setup:
+  - { name: install, argv: [pnpm, install, --frozen-lockfile], network: true }
+checks:
+  - { name: test, argv: [pnpm, test] }
+```
+
+They run in a sandbox, in a fresh copy of the branch. `network: true` allows only the public package registries; a list of host names allows those instead. Settings for one repository go in `~/.config/reviewloop/repos/<id>.yaml`; `start` prints the exact path when it needs one.
+
+Then review a branch. **This uses your Codex and Claude plans** and sends code to both providers:
+
+```bash
+pnpm reviewloop start --repo /path/to/repository --source my-branch --base main
+```
+
+The result is a branch `reviewloop/job-…` in your repository. Nothing is merged or pushed. Ctrl-C stops cleanly and prints the command that continues.
+
 ## Development
 
 Needs Node.js 22.13+ or 24, Git, and pnpm 10.28.0. On Linux the sandbox also needs `bubblewrap`, `socat` and `ripgrep`.
@@ -44,22 +72,20 @@ pnpm check
 
 `pnpm check` runs the format check, lint, build and type check, import boundaries and tests. It needs no provider login and makes no provider call. `pnpm format` fixes formatting; `pnpm vitest` reruns tests as you edit.
 
-After `pnpm build`, this checks logins, models, the sandbox and the configuration. It calls no model:
-
-```bash
-pnpm reviewloop doctor
-```
+`pnpm reviewloop` needs `pnpm build` first.
 
 | Path | Contents |
 |---|---|
-| `apps/cli` | The `reviewloop` command. Only `doctor` exists so far |
+| `apps/cli` | The `reviewloop` command: `doctor`, `start` and `resume` |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |
 | `packages/core` | The engine: states, rules, readiness gate, stages, scheduler |
 | `packages/storage` | SQLite database and artifact files |
 | `packages/security` | Sandbox, child environments, redaction, path rules, process control |
+| `packages/git` | Checks the repository, makes worktrees, snapshots and checkpoints |
+| `packages/validation` | Runs setup and checks in the sandbox, finds failing tests |
 | `packages/provider-codex`, `packages/provider-claude` | Adapters for the two SDKs |
-| `packages/runtime` | Puts the parts together. Contains the doctor |
+| `packages/runtime` | Puts the parts together: starting a job, lock, log, doctor |
 | `packages/provider-fake` | Scripted agents for tests |
 | `config/` | Built-in defaults and profiles |
 | `prompts/` | Built-in prompts, one per role |
