@@ -13,8 +13,11 @@
     "@reviewloop/config": "workspace:*",
     "@reviewloop/contracts": "workspace:*",
     "@reviewloop/core": "workspace:*",
+    "@reviewloop/git": "workspace:*",
     "@reviewloop/provider-claude": "workspace:*",
     "@reviewloop/provider-codex": "workspace:*",
-    "@reviewloop/security": "workspace:*"
+    "@reviewloop/security": "workspace:*",
+    "@reviewloop/storage": "workspace:*",
+    "@reviewloop/validation": "workspace:*"
   }
 }

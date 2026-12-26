@@ -12,8 +12,11 @@
     { "path": "../config" },
     { "path": "../contracts" },
     { "path": "../core" },
+    { "path": "../git" },
     { "path": "../provider-claude" },
     { "path": "../provider-codex" },
-    { "path": "../security" }
+    { "path": "../security" },
+    { "path": "../storage" },
+    { "path": "../validation" }
   ]
 }

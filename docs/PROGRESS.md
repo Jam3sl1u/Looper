@@ -69,6 +69,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-26 | 4.2 Worktrees, snapshots, checkpoints, line mapping; nothing of the user changes (30 tests) | `1e3b82a` |
 | 2026-12-26 | 4.3 Failing tests from JUnit XML, TAP, Vitest and Jest; compared with the baseline | `f0b7c8e` |
 | 2026-12-26 | 4.3 Setup and check commands in the sandbox, with limits (25 tests) | `e1774be` |
+| 2026-12-26 | 4.4 Agents get the conventions of the base branch; the engine can work on one job only | `5720519` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
