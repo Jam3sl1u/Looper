@@ -150,7 +150,7 @@ Every later call reads the record, passes `--git-dir` and `--work-tree`, and fir
 
 | Port method | How |
 |---|---|
-| `snapshot` | `add --all`, refuse links to other repositories, `write-tree`; `HEAD`, its tree, parent and trailer from `cat-file` |
+| `snapshot` | `read-tree HEAD`, `add --all`, refuse links to other repositories, `write-tree`; `HEAD`, its tree, parent and trailer from `cat-file` |
 | `changes` | `diff-tree -r -z --raw --numstat --no-renames` |
 | `diff` | `diff-tree -p -M --no-ext-diff --no-textconv`; with `--binary` when it saves changes before discarding them |
 | `readFiles` | `ls-tree -z`, then `cat-file --batch` by hash. Not text, larger than 1 MB, or no regular file: null |
@@ -161,7 +161,7 @@ Every later call reads the record, passes `--git-dir` and `--work-tree`, and fir
 
 The index is the worktree's own, so nothing of the user's is involved. Calls for one worktree run one after another. An `index.lock` left by a killed process is removed after it is 5 seconds old, because only we use this worktree.
 
-**Tests:** the port against real Git, for every method; the same behavior tests run against the simulated workspace where both claim the same; hooks, filters, `fsmonitor` and external diff do not run; crash states of the diagram; user's files, index, stash, refs, configuration and hooks byte-identical after a whole life of a worktree, except the new branch and the worktree entry; changed `.git` file; nested repository.
+**Tests:** the port against real Git, for every method; hooks, filters, `fsmonitor` and external diff do not run; crash states of the diagram; user's files, index, stash, refs, configuration and hooks byte-identical after a whole life of a worktree, except the new branch and the worktree entry; changed `.git` file; nested repository.
 
 ## 7. Checks (4.3)
 
@@ -255,8 +255,7 @@ Tests that need the sandbox are skipped where it is missing, but fail in CI.
 | 0 | Plan | `docs: add the Phase 4 technical plan` |
 | 1 | 4.1 | `feat(git): run Git with fixed settings` |
 | 2 | 4.1 | `feat(git): resolve and pin review inputs` |
-| 3 | 4.2 | `feat(git): implement isolated worktree management` |
-| 4 | 4.2 | `feat(git): follow lines between versions` |
+| 3, 4 | 4.2 | `feat(git): implement isolated worktree management`, with the line mapping, because the port needs both |
 | 5 | 4.3 | `feat(core): compare failing tests with the baseline` |
 | 6 | 4.3 | `feat(validation): recognize failing tests` |
 | 7 | 4.3 | `feat(validation): run contained checks` |
@@ -287,5 +286,5 @@ Work then stops for the go-ahead on Phase 5.
 | A new `.gitignore` rule hides a file that the checks use | Reviewers see the rule in the diff. Ignored files are never part of the result |
 | Commands that need private registries | List the host. A login for it must be passed by name |
 | Most test tools print no format that we recognize | Coarse comparison, and the report says so |
-| Large repositories make `add --all` slow | The index remembers what is unchanged. Measure with real use |
+| Large repositories make snapshots slow, because every file is read each time | On purpose: Git compares file times only by the second, so a command could hide a change. Measure with real use |
 | Scripted agents are better than real ones | Only the user can start a real run |

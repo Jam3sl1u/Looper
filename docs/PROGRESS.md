@@ -65,6 +65,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-26 | Phase 3 merged into the Phase 4 branch, content identical to pull request 4 | `f976fa8` |
 | 2026-12-26 | Phase 4 technical plan | `9dbbdcc` |
 | 2026-12-26 | 4.1 Git with fixed settings: no hooks, filters or replace refs (7 tests) | `2dd8de1` |
+| 2026-12-26 | 4.1 Refs, preflight with 12 named problems (31 tests) | `2b0ca8e` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 

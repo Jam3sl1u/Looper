@@ -45,6 +45,9 @@ const SETTINGS = [
   'commit.gpgsign=false',
   'gc.auto=0',
   'maintenance.auto=false',
+  // A worktree has every file, even if the user's checkout has not.
+  'core.sparseCheckout=false',
+  'i18n.commitEncoding=UTF-8',
 ];
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

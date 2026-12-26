@@ -762,7 +762,11 @@ Every call uses `execFile` with an argument array, `--` before paths, `GIT_TERMI
 4. Pin source, base and merge base. A dirty workspace only adds a warning listing how many files are not reviewed.
 5. `git worktree add -b reviewloop/job-<id> <data>/worktrees/<job-id> <source-commit>`.
 
-**Checkpoint:** stage exactly the inspected paths, commit as `ReviewLoop <reviewloop@localhost>`, with trailers:
+**Record:** before Git creates the worktree, ReviewLoop writes `<data>/worktrees/<job-id>.json` with root, Git directories, branch and source commit. It proves who made the worktree. Every later call takes the Git directory from it, passes `--git-dir` and `--work-tree`, and first checks that the `.git` file is unchanged. A command in the worktree can therefore not redirect Git.
+
+**Snapshot:** every file is read again each time, because Git compares file times only by the second and a command could hide a change. A repository inside the worktree is `AMBIGUOUS_STATE`.
+
+**Checkpoint:** `write-tree`, `commit-tree` as `ReviewLoop <reviewloop@localhost>`, `update-ref` with the expected old commit. No hook, editor or signature can take part. Trailers:
 
 ```text
 ReviewLoop-Job: job_...
