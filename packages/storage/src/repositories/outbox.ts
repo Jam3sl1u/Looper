@@ -1,39 +1,6 @@
-import { idSchema, NotificationKind, OutboxStatus, Timestamp } from '@reviewloop/contracts';
-import { z } from 'zod';
+import { OutboxRecord, type OutboxRepository, StorageError } from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
 import { decode, requireTx } from '../rows.js';
-
-export const OutboxRecord = z.strictObject({
-  id: idSchema('notification'),
-  dedupeKey: z.string(),
-  jobId: idSchema('job'),
-  kind: NotificationKind,
-  payload: z.record(z.string(), z.unknown()),
-  status: OutboxStatus,
-  tries: z.int().nonnegative(),
-  nextTryAt: Timestamp,
-  sentAt: Timestamp.nullable(),
-});
-export type OutboxRecord = z.infer<typeof OutboxRecord>;
-export type NewNotification = Omit<OutboxRecord, 'status' | 'tries' | 'nextTryAt' | 'sentAt'> & {
-  readonly at: number;
-};
-
-export interface OutboxRepository {
-  /**
-   * Queues a notification in the transaction of the change it is about. Returns false if one with
-   * the same dedupe key exists, whatever its status.
-   */
-  enqueue(notification: NewNotification): boolean;
-  /** Takes due notifications for delivery: they become SENDING, with one more try. */
-  claimDue(now: number, limit: number): OutboxRecord[];
-  markSent(id: string, at: number): void;
-  /** Schedules another try, or gives up when `nextTryAt` is null. */
-  markUndelivered(id: string, nextTryAt: number | null): void;
-  /** At startup: notifications that were being sent during a crash are sent again. */
-  requeueInterrupted(): number;
-}
 
 export function createOutboxRepository(db: Db): OutboxRepository {
   const insert = db.prepare(

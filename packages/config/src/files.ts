@@ -6,16 +6,17 @@ import { MAX_CONFIG_BYTES, parseFile } from './parse.js';
 
 /** `config/` at the root of this repository. A packed install passes its own directory. */
 export const BUILTIN_DIR = fileURLToPath(new URL('../../../config', import.meta.url));
+/** Holds `prompts/`. */
+export const BUILTIN_PROMPT_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
 const isMissing = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
-/** Reads and validates a file. A missing file gives `undefined`; an unreadable one is an error. */
-export function readConfigFile<T>(schema: z.ZodType<T>, path: string): T | undefined {
+/** Reads a small file. A missing file gives `undefined`; an unreadable one is an error. */
+export function readSmallFile(path: string): Buffer | undefined {
   const fail = (code: 'FILE_UNREADABLE' | 'FILE_TOO_LARGE', message: string) =>
     new ConfigError(code, [{ source: path, path: '', line: null, message }]);
 
-  let text: string;
   try {
     const file = openSync(path, 'r');
     try {
@@ -24,7 +25,7 @@ export function readConfigFile<T>(schema: z.ZodType<T>, path: string): T | undef
       if (stat.size > MAX_CONFIG_BYTES) {
         throw fail('FILE_TOO_LARGE', `is larger than ${MAX_CONFIG_BYTES / 1024} KiB`);
       }
-      text = readFileSync(file, 'utf8');
+      return readFileSync(file);
     } finally {
       closeSync(file);
     }
@@ -33,7 +34,12 @@ export function readConfigFile<T>(schema: z.ZodType<T>, path: string): T | undef
     if (error instanceof ConfigError) throw error;
     throw fail('FILE_UNREADABLE', 'cannot be read');
   }
-  return parseFile(schema, text, path);
+}
+
+/** Reads and validates a file. A missing file gives `undefined`. */
+export function readConfigFile<T>(schema: z.ZodType<T>, path: string): T | undefined {
+  const text = readSmallFile(path)?.toString('utf8');
+  return text === undefined ? undefined : parseFile(schema, text, path);
 }
 
 export function readRequiredConfigFile<T>(schema: z.ZodType<T>, path: string): T {

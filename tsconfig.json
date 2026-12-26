@@ -8,7 +8,9 @@
   "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts"],
   "references": [
     { "path": "packages/contracts" },
+    { "path": "packages/core" },
     { "path": "packages/config" },
+    { "path": "packages/provider-fake" },
     { "path": "packages/storage" }
   ]
 }

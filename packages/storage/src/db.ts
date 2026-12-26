@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { StorageError } from './error.js';
+import { StorageError } from '@reviewloop/core/ports';
 import { ensurePrivateFile } from './files.js';
 
 export type Db = Database.Database;

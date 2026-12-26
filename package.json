@@ -20,7 +20,11 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@reviewloop/config": "workspace:*",
     "@reviewloop/contracts": "workspace:*",
+    "@reviewloop/core": "workspace:*",
+    "@reviewloop/provider-fake": "workspace:*",
+    "@reviewloop/storage": "workspace:*",
     "@types/node": "22.20.8",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",

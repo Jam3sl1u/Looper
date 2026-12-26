@@ -1,7 +1,7 @@
 import { compareSeverity } from '@reviewloop/contracts';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { loadConfig, type ResolvedConfig } from '../src/index.js';
+import { freezeJobConfig, loadConfig, type PromptSet, type ResolvedConfig } from '../src/index.js';
 import { FINAL_REVIEW_POLICIES } from '../src/schema.js';
 import { codeOf, makeConfigDir } from './workspace.js';
 
@@ -126,7 +126,8 @@ describe('commands', () => {
 
   it('rejects two proposals with one name, and pins proposals in the hash', () => {
     const file = (argv: string) => `checks: [{ name: e2e, argv: [${argv}] }]`;
-    expect(load(file('a')).hash).not.toBe(load(file('b')).hash);
+    const hash = (argv: string) => freezeJobConfig(load(file(argv)), {} as PromptSet).hash;
+    expect(hash('a')).not.toBe(hash('b'));
     expect(codeOf(() => load('checks: [{ name: e2e, argv: [a] }, { name: e2e, argv: [b] }]'))).toBe(
       'INVALID_CONFIG',
     );

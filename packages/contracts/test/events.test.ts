@@ -14,13 +14,13 @@ const event = {
   payload: { targets: 1 },
 };
 
-it('names the same triggers as transitions T01 to T32', () => {
+it('names the same triggers as transitions T01 to T33', () => {
   const rows = [
     ...section('## 2. Transitions', '### Block reasons').matchAll(
       /^\| (T\d\d) \| .+? \| (`.+?`) \|/gm,
     ),
   ];
-  expect(rows).toHaveLength(32);
+  expect(rows).toHaveLength(33);
   const documented = rows.flatMap((row) =>
     [...(row[2] ?? '').matchAll(/`([A-Z_]+)`/g)].map((m) => m[1]),
   );

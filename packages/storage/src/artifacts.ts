@@ -10,36 +10,9 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { Sha256 } from '@reviewloop/contracts';
+import { type ArtifactInfo, type ArtifactStore, StorageError } from '@reviewloop/core/ports';
 import type { Db } from './db.js';
-import { StorageError } from './error.js';
 import { ensurePrivateDir, PRIVATE_FILE } from './files.js';
-
-export interface NewArtifact {
-  readonly content: string | Uint8Array;
-  /** What it is, such as "diff" or "check-log". */
-  readonly kind: string;
-  /** The content was cut to fit a size limit. */
-  readonly truncated: boolean;
-  /** The content went through redaction. State this honestly: it decides what may be exported. */
-  readonly redacted: boolean;
-  readonly createdAt: number;
-}
-export interface ArtifactInfo {
-  readonly sha256: string;
-  readonly kind: string;
-  readonly bytes: number;
-  readonly truncated: boolean;
-  readonly redacted: boolean;
-  readonly createdAt: number;
-}
-
-export interface ArtifactStore {
-  /** Stores content under its hash and returns the hash. Storing it again is harmless. */
-  put(artifact: NewArtifact): string;
-  /** Reads content and verifies its hash. */
-  get(sha256: string): Buffer;
-  info(sha256: string): ArtifactInfo | undefined;
-}
 
 const hashOf = (content: Uint8Array): string => createHash('sha256').update(content).digest('hex');
 

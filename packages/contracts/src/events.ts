@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { idSchema, Timestamp } from './ids.js';
 import { SchemaVersion } from './version.js';
 
-/** Events that can move a job to another state: the triggers of transitions T01 to T32. */
+/** Events that can move a job to another state: the triggers of transitions T01 to T33. */
 export const TransitionEvent = z.enum([
   'JOB_CLAIMED',
   'JOB_INITIALIZED',
@@ -12,6 +12,7 @@ export const TransitionEvent = z.enum([
   'REVIEW_ACCEPTED',
   'PLAN_ACCEPTED',
   'CHANGES_CAPTURED',
+  'PLAN_INFEASIBLE',
   'CHECKS_RECORDED',
   'FINAL_REVIEW_ACCEPTED',
   'GATE_PASSED',

@@ -30,6 +30,7 @@ stateDiagram-v2
     PLANNING --> IMPLEMENTING
     PLANNING --> FOLLOW_UP_REVIEW: every finding disputed
     IMPLEMENTING --> VALIDATING
+    IMPLEMENTING --> PLANNING: plan infeasible
     VALIDATING --> FOLLOW_UP_REVIEW
     FOLLOW_UP_REVIEW --> PLANNING: changes required
     FOLLOW_UP_REVIEW --> FINAL_VERIFICATION: ready
@@ -49,7 +50,7 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 
 | ID | From → To | Event | Precondition | Effects after commit |
 |---|---|---|---|---|
-| T01 | `QUEUED` → `INITIALIZING` | `JOB_CLAIMED` | Free concurrency slot; repository lease acquired | Resolve refs, pin commits, freeze config and prompts |
+| T01 | `QUEUED` → `INITIALIZING` | `JOB_CLAIMED` | Free concurrency slot; leases acquired | Resolve refs, pin commits |
 | T02 | `INITIALIZING` → `AUTHENTICATING` | `JOB_INITIALIZED` | Pins and config hash stored; disclosure accepted for this repository | Probe both providers |
 | T03 | `AUTHENTICATING` → `PREPARING_WORKTREE` | `AUTH_VERIFIED` | Auth modes match; models and efforts available | Create branch and worktree |
 | T04 | `PREPARING_WORKTREE` → `BASELINE_VALIDATION` | `WORKTREE_READY` | Worktree HEAD equals pinned source and is clean | Run setup, then checks |
@@ -65,7 +66,7 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 | T14 | `FINAL_VERIFICATION` → `PLANNING` | `FINAL_REVIEW_ACCEPTED` | Independent review requires changes; budget remains | Open next iteration; start planner |
 | T15 | `FINAL_VERIFICATION` → `READY_TO_MERGE` | `GATE_PASSED` | Every gate rule in section 5 holds | Notify |
 | T16 | `FINAL_VERIFICATION` → `STALE` | `REFS_MOVED` | Source or base differs from its pin | Notify |
-| T17 | `READY_TO_MERGE` → `COMPLETED` | `RESULT_APPLIED`, `RESULT_ACCEPTED` | Apply verified, or the user accepts without applying | Release lease |
+| T17 | `READY_TO_MERGE` → `COMPLETED` | `RESULT_APPLIED`, `RESULT_ACCEPTED` | Apply verified, or the user accepts without applying | |
 | T18 | `READY_TO_MERGE` → `STALE` | `REFS_MOVED` | As T16 | Notify |
 | T19 | any work state → `AWAITING_HUMAN_INPUT` | `QUESTION_RAISED` | Question rows stored in the same transaction | Notify |
 | T20 | `AWAITING_HUMAN_INPUT` → `resume_state` | `QUESTIONS_ANSWERED` | No blocking question is open | New attempt with the answers |
@@ -80,7 +81,8 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 | T29 | `BLOCKED` → `resume_state` | `REMEDY_APPLIED` | The remedy addresses the stored reason | New attempt |
 | T30 | `STALE` → `resume_state` | `REFS_RESTORED` | Refs equal their pins again | Re-evaluate gate |
 | T31 | any non-terminal state → `FAILED` | `UNRECOVERABLE_ERROR` | Reconciliation or invariants failed | Keep worktree; notify |
-| T32 | any non-terminal state → `CANCELLED` | `CANCEL_REQUESTED` | | Stop children; keep worktree; release lease |
+| T32 | any non-terminal state → `CANCELLED` | `CANCEL_REQUESTED` | | Stop children; keep worktree |
+| T33 | `IMPLEMENTING` → `PLANNING` | `PLAN_INFEASIBLE` | First time in this iteration | New planner attempt with the implementer's reasons |
 
 For `STALE` jobs the usual path is `reviewloop start --supersedes <job>`: a new job against the new commits, with the old one moved to `CANCELLED` and linked. There is no automatic rebase.
 
@@ -94,12 +96,14 @@ New commits on the source branch **during** a job are normal, because the develo
 | `OSCILLATION`, `BROAD_EDIT` | Give guidance and retry, or cancel |
 | `AUTH_MODE_MISMATCH`, `NOT_AUTHENTICATED`, `AUTH_AMBIGUOUS` | Fix the login outside ReviewLoop, then resume |
 | `PAID_OVERAGE_DETECTED` | Allow overage for this job explicitly, or wait |
-| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, or cancel |
+| `MODEL_UNAVAILABLE`, `EFFORT_UNSUPPORTED`, `MODEL_SUBSTITUTED` | Choose another model explicitly, retry with the same one, or cancel |
 | `CAPABILITY_MISSING`, `SANDBOX_UNAVAILABLE` | Install the missing piece, then resume |
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
-| `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix configuration, then resume |
+| `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
 | `POLICY_VIOLATION`, `APPROVAL_DENIED` | Inspect, then retry or cancel |
 | `AMBIGUOUS_STATE` | Choose to keep or discard the partial work |
+
+A job's configuration is frozen, so changed configuration needs a new job. A remedy is accepted only if it fits the stored reason, and a raised limit must be higher than before.
 
 ## 3. Pause, cancel and crash behavior
 
@@ -139,8 +143,8 @@ If a provider process ignores the abort, it is killed. The provider may still fi
 2. **Guard.** Repeat the auth check. An unrecognized or conflicting login mode is `AUTH_AMBIGUOUS`. Confirm the worktree tree equals the input tree.
 3. **Launch.** Start the child through our launcher, which waits. Store pid and process start time (`RUNNING`), then release it. The launcher exits if the engine dies before releasing it, so no unrecorded process can do work. The session ID is stored when the provider reports it.
 4. **Stream.** Normalize provider events, redact, store in order.
-5. **Validate.** Parse against the schema, then apply the semantic rules in section 8. On failure, resume the same session with the errors, at most twice, then `INVALID_AGENT_OUTPUT`.
-6. **Verify.** Check the serving model where reported. For read-only stages, confirm that tree, refs and working files are unchanged; otherwise `POLICY_VIOLATION`.
+5. **Validate.** Parse against the schema, then apply the semantic rules in section 8. On failure, resume the same session with the errors, or ask again from the start if the provider cannot resume. After two corrections, `INVALID_AGENT_OUTPUT`.
+6. **Verify.** Check the serving model where reported. HEAD of the worktree must not have moved, and in a read-only stage no file may have changed; otherwise `POLICY_VIOLATION`. Other refs are not compared, because the user may commit to their own branches meanwhile.
 7. **Commit result.** Store the report, mark the attempt `SUCCEEDED` and apply the transition in one transaction.
 
 Attempt statuses: `PREPARED` `RUNNING` `SUCCEEDED` `FAILED` `CANCELLED` `INTERRUPTED`.
@@ -174,7 +178,7 @@ sequenceDiagram
 
 **Baseline.** Setup runs first; if it fails, `SETUP_FAILED`. Checks then run on the unmodified source commit, and failures here are recorded as pre-existing. If the sandbox cannot start, `SANDBOX_UNAVAILABLE`. If a check cannot start at all (missing program, for example), `CHECK_INFRASTRUCTURE`, which is never treated as a test failure.
 
-**Reviews.** Input is the diff from the merge base to the current tree, plus context the agent reads itself. The follow-up review also receives the last iteration's diff, all open findings with our IDs, plans, reports, decisions and check results. It uses its own prompt.
+**Reviews.** A review that required changes but hit a limit is used again after the limit was raised; it is not paid for twice. Input is the diff from the merge base to the current tree, plus context the agent reads itself. The follow-up review also receives the last iteration's diff, all open findings with our IDs, plans, reports, decisions and check results. It uses its own prompt.
 
 **Planning.** Each open finding gets one disposition: `VALID`, `FALSE_POSITIVE`, `DUPLICATE`, `INTENTIONAL`, `NON_BLOCKING` or `NEEDS_CLARIFICATION`. A planner cannot close a blocking finding. A disputed one goes to the next review with the rationale:
 
@@ -186,7 +190,7 @@ sequenceDiagram
 
 **Validation.** Checks run against the checkpoint commit. If a check modifies tracked files, the diff is saved, the *review* worktree is reset to the checkpoint and the check is reported as mutating. A failure absent from the baseline becomes a blocking finding of category `VALIDATION`, whatever the reviewer says.
 
-**Final verification.** Run the gate. If policy asks for an independent review of this tree and none exists, run Sol. The review row, keyed by tree, is what stops it from repeating. Policy `risk-based` triggers when any of these hold: at least 2 iterations; more than 400 changed lines or 15 files; a finding of severity `HIGH` or above; a changed path matching `riskPaths`. At most `maxFinalReviews` (2) per job.
+**Final verification.** Run the gate. If policy asks for an independent review of this tree and none exists, run Sol. The row of a review that passed, keyed by tree, is what stops it from repeating. Policy `risk-based` triggers when any of these hold: at least 2 iterations; more than 400 changed lines or 15 files; a finding of severity `HIGH` or above; a changed path matching `riskPaths`. At most `maxFinalReviews` (2) per job.
 
 ### Run counts
 
@@ -213,7 +217,7 @@ Waivers name one check, one job and one failure signature, with a reason. They c
 
 - **Transactions.** State, event and outbox change together. Updates use `WHERE id = ? AND version = ?`; zero rows changed means another writer won, and the caller reloads.
 - **Events.** `events.seq` is a global increasing integer. `job_seq` is gapless per job.
-- **Leases.** One lease per repository and one per worktree, 60 seconds, renewed every 20. The lease `epoch` increases on each acquisition, and writes carry it, so a stale holder cannot commit.
+- **Leases.** One lease per repository and one per worktree, 60 seconds, renewed every 20. They are held only while the engine works on the job, so a job that waits for an answer blocks nobody. The lease `epoch` increases on each acquisition, and writes carry it, so a stale holder cannot commit.
 - **Idempotency.** Mutating API calls accept `Idempotency-Key`. Same key and body replays the stored response; same key and different body is a conflict. Kept 24 hours.
 - **Retries.** Only errors classed `TRANSIENT` retry automatically: 3 tries, exponential backoff from 2 to 60 seconds with jitter. Each is a new attempt.
 
@@ -335,7 +339,10 @@ CREATE TABLE reviews (
   reported_verdict TEXT NOT NULL, effective_verdict TEXT NOT NULL,
   report_json TEXT NOT NULL, created_at INTEGER NOT NULL
 ) STRICT;
-CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash) WHERE kind = 'FINAL';
+-- Content that passed needs no second look. Any other verdict may be repeated on the same content,
+-- for example when the user or a reviewer then rejected the findings.
+CREATE UNIQUE INDEX one_final_review_per_tree ON reviews(job_id, tree, config_hash)
+  WHERE kind = 'FINAL' AND effective_verdict = 'READY_TO_MERGE';
 CREATE TABLE findings (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), number INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN (
@@ -618,17 +625,24 @@ Both the reported and the effective verdict are stored. Confidence is shown as a
 
 | Status | Meaning | Next |
 |---|---|---|
-| `OPEN` | Reported | `VALIDATED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
-| `VALIDATED` | Planner agrees | `IN_PROGRESS` |
+| `OPEN` | Reported | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
+| `VALIDATED` | Planner agrees | `IN_PROGRESS`, `RESOLVED`, `REJECTED`, `NEEDS_INPUT` |
 | `IN_PROGRESS` | In the current plan | `RESOLVED`, `VALIDATED` |
 | `RESOLVED` | A checkpoint claims a fix | `VERIFIED`, `REOPENED` |
 | `VERIFIED` | A reviewer confirmed the fix | `REOPENED` |
 | `REJECTED` | Reviewer or user agreed it is not a defect | `REOPENED` |
 | `DEFERRED` | Non-blocking, reported only | `REOPENED` |
-| `REOPENED` | New evidence | `VALIDATED`, `REJECTED`, `NEEDS_INPUT` |
-| `NEEDS_INPUT` | Waiting for the user | `VALIDATED`, `REJECTED`, `DEFERRED` |
+| `REOPENED` | A fix failed, or new evidence | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED`, `NEEDS_INPUT` |
+| `NEEDS_INPUT` | Waiting for the user | `VALIDATED`, `RESOLVED`, `REJECTED`, `DEFERRED` |
 
-"Unresolved" in gate rule G3 means any status except `VERIFIED`, `REJECTED` and `DEFERRED`. A blocking finding can become `DEFERRED` only by a recorded user decision. `REOPENED` requires new evidence text that differs from what is stored.
+"Unresolved" in gate rule G3 means any status except `VERIFIED`, `REJECTED` and `DEFERRED`. A blocking finding can become `DEFERRED` only by a recorded user decision.
+
+- From `VERIFIED`, `REJECTED` or `DEFERRED`, `REOPENED` requires evidence text that differs from what is stored. From `RESOLVED`, "still present" is enough.
+- A finding the **user** rejected or deferred stays closed for the job. A reviewer's repeated report is only noted.
+- One change can fix several findings, so any open finding can go through `RESOLVED` to `VERIFIED` when the reviewed content is newer than the last review.
+- A repeated report can raise severity and blocking, never lower them.
+- A failed required check becomes a finding identified by check name and failure signature. Only the engine closes it, when that failure is gone.
+- Agents and people refer to findings by number within the job: `F1`, `F2`.
 
 **Fingerprint:** SHA-256 of category, repository-relative path, symbol (or, without one, a hash of the cited lines with whitespace removed), and the sorted significant words of the title. Line numbers are left out because they move.
 
@@ -661,7 +675,7 @@ export interface ProviderAdapter {
   capabilities(): ProviderCapabilities;
   /** No model call. Reports login mode, never credentials. */
   checkHealth(signal: AbortSignal): Promise<ProviderHealth>;
-  run<T>(request: AgentRunRequest<T>, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult<T>>;
+  run(request: AgentRunRequest, sink: AgentEventSink, signal: AbortSignal): Promise<AgentRunResult>;
 }
 
 export interface ProviderCapabilities {
@@ -673,24 +687,22 @@ export interface ProviderCapabilities {
   reportsUsage: boolean;
 }
 
-export interface AgentRunRequest<T> {
+export interface AgentRunRequest {
   attemptId: string;
+  role: AgentRole;
   model: string;
   effort: 'low' | 'medium' | 'high';
   access: 'read-only' | 'workspace-write';
   workspace: string;
   prompt: { system: string; task: string };
-  output: { schema: import('zod').ZodType<T>; jsonSchema: Record<string, unknown> };
+  outputSchema: Record<string, unknown>; // JSON Schema
   billingMode: 'subscription' | 'apiKey';
   repair?: { sessionId: string; errors: string[] };
-  onSpawn(info: { pid: number; startedAt: string }): void;
+  onSpawn(process: { pid: number; startedAt: string } | null): void; // null: no process
 }
 
-export interface AgentRunResult<T> {
-  output: T;
-  sessionId: string | null;
-  servedModel: string | null;
-  usage: UsageRecord[];
+export interface AgentRunResult {
+  output: unknown; // only the engine validates it
 }
 
 export type ProviderErrorKind =
@@ -699,7 +711,7 @@ export type ProviderErrorKind =
   | 'INVALID_AGENT_OUTPUT' | 'TIMEOUT' | 'CANCELLED' | 'TRANSIENT' | 'CAPABILITY_MISSING' | 'PROVIDER_ERROR';
 ```
 
-`ProviderHealth`, `UsageRecord` and `AgentEventSink` are defined in Phase 1. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
+Session, served model and usage arrive as events, so that a run that fails reports them too. Every failure is a `ProviderError` with a `kind` and, for a limit, `resetsAt`. Unknown errors map to `PROVIDER_ERROR`, which does not retry.
 
 ### Codex settings
 
@@ -803,6 +815,10 @@ The example in section 10 of the build plan is the starting schema, with these c
 | `deep` | Sol high | Opus high | Sonnet high | Sol medium | Sol high, always | 5 |
 
 **Prompts.** Lookup order: per-repository user file, global user file, built-in. Template variables use `{{name}}`; an unknown or missing required variable is an error, and values are inserted once, never re-expanded. The final prompt has four labelled parts: the user's or built-in prompt, unchanged; mandatory constraints; the task context; and untrusted material inside random-boundary markers. `reviewloop prompts preview <stage>` prints it.
+
+**Prompts.** Each role has its own file. ReviewLoop looks in `~/.config/reviewloop/repos/<id>/`, then `~/.config/reviewloop/`, then among the built-in files. The text is used unchanged, except for `{{variables}}`, which hold only values set by the engine. `prompts/shared-constraints.md` follows every prompt and cannot be replaced. Text from the repository goes into separate sections between random markers.
+
+**Freezing.** When a job is created, its settings, the proposed commands and the hash of every prompt are stored together. The hash of that text is the job's `config_hash`, so a result is never reused under another prompt.
 
 ## 15. Local API
 

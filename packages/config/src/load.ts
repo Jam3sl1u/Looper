@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 import { idSchema } from '@reviewloop/contracts';
-import { canonicalJson, sha256 } from './canonical.js';
 import { ConfigError } from './error.js';
 import { BUILTIN_DIR, readConfigFile, readRequiredConfigFile } from './files.js';
 import { merge } from './merge.js';
@@ -36,9 +35,6 @@ export interface ResolvedConfig {
   /** Commands the repository asks for. Not part of `config`, so nothing can run them by accident. */
   readonly proposals: readonly CommandProposal[];
   readonly notices: readonly ConfigNotice[];
-  /** What `hash` covers. Store this text, so that the hash can be checked later. */
-  readonly canonicalJson: string;
-  readonly hash: string;
 }
 
 type Settings = Readonly<Record<string, unknown>>;
@@ -118,12 +114,5 @@ export function loadConfig(input: LoadConfigInput): ResolvedConfig {
   const final = merge({ ...config }, settingsOf(flags)) as unknown as EffectiveConfig;
   checkWhole(final, proposals);
 
-  const json = canonicalJson({ config: final, proposals });
-  return deepFreeze({
-    config: final,
-    proposals,
-    notices,
-    canonicalJson: json,
-    hash: sha256(json),
-  });
+  return deepFreeze({ config: final, proposals, notices });
 }

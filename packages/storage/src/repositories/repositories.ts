@@ -1,29 +1,6 @@
-import { idSchema, Timestamp } from '@reviewloop/contracts';
-import { z } from 'zod';
+import { RepositoryRecord, type RepositoryRepository, StorageError } from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
 import { decodeOptional } from '../rows.js';
-
-export const RepositoryRecord = z.strictObject({
-  id: idSchema('repository'),
-  /** Canonical path of the working tree root. */
-  rootPath: z.string(),
-  gitCommonDir: z.string(),
-  /** When the user accepted that code is sent to the providers. */
-  disclosureAcceptedAt: Timestamp.nullable(),
-  /** When the user accepted reviews without any configured check. */
-  noChecksAcceptedAt: Timestamp.nullable(),
-  createdAt: Timestamp,
-});
-export type RepositoryRecord = z.infer<typeof RepositoryRecord>;
-
-export interface RepositoryRepository {
-  insert(record: Pick<RepositoryRecord, 'id' | 'rootPath' | 'gitCommonDir' | 'createdAt'>): void;
-  get(id: string): RepositoryRecord | undefined;
-  findByRoot(rootPath: string): RepositoryRecord | undefined;
-  acceptDisclosure(id: string, at: number): void;
-  acceptNoChecks(id: string, at: number): void;
-}
 
 export function createRepositoryRepository(db: Db): RepositoryRepository {
   const insert = db.prepare(

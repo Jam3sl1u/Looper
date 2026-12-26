@@ -32,9 +32,11 @@ Detailed plan: [plans/PHASE_1.md](plans/PHASE_1.md). It splits these tasks into 
 
 Goal: the full loop with fake providers, fake Git and fake checks.
 
+Detailed plan: [plans/PHASE_2.md](plans/PHASE_2.md). It splits these tasks into smaller commits and does 2.5 before 2.2.
+
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
-| 2.1 Transitions | `packages/core/src/machine/{transition,states,effects}.ts` | One test for each of T01 to T32; every unlisted state and event pair is rejected; property test: no path to `READY_TO_MERGE` skips the gate | M | `feat(core): define the job state machine` |
+| 2.1 Transitions | `packages/core/src/machine/{transition,states,effects}.ts` | One test for each of T01 to T33; every unlisted state and event pair is rejected; property test: no path to `READY_TO_MERGE` skips the gate | M | `feat(core): define the job state machine` |
 | 2.2 Gate and semantic rules | `core/src/{gate,verdict}.ts` | Each G rule alone and combined; contradictory verdicts | M | `feat(core): evaluate readiness from exact content` |
 | 2.3 Ports and fake provider | `core/src/ports/*.ts`, `packages/provider-fake/src/*` | Scripted success, malformed output, errors, delay, cancel | S | `feat(core): add provider port and fake adapter` |
 | 2.4 Prompts | `packages/config/src/prompts/*`, `prompts/*.md` | Missing and unknown variables; no re-expansion; user text unchanged | M | `feat(config): render versioned prompts` |

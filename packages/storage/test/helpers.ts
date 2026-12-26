@@ -1,7 +1,8 @@
 import { statSync } from 'node:fs';
 import { onTestFinished } from 'vitest';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
-import { openStorage, type Storage, StorageError, type StorageErrorCode } from '../src/index.js';
+import { StorageError, type StorageErrorCode } from '@reviewloop/core/ports';
+import { openStorage, type Storage } from '../src/index.js';
 
 export function openTestStorage(dataDir = makeTmpDir()): Storage {
   const storage = openStorage({ dataDir, now: () => 1 });

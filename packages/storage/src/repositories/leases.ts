@@ -1,31 +1,6 @@
+import { type Lease, type LeaseRepository, StorageError } from '@reviewloop/core/ports';
 import type { Db } from '../db.js';
-import { StorageError } from '../error.js';
 import { requireTx } from '../rows.js';
-
-export interface Lease {
-  readonly resource: string;
-  readonly holder: string;
-  /** Rises on every acquisition, so work done under an older lease can be recognized. */
-  readonly epoch: number;
-  readonly expiresAt: number;
-}
-
-export interface LeaseRepository {
-  /** Returns undefined while someone holds the resource, the caller included. */
-  acquire(request: {
-    resource: string;
-    holder: string;
-    jobId: string | null;
-    now: number;
-    ttlMs: number;
-  }): Lease | undefined;
-  /** Extends a lease that is still valid, else fails with LEASE_LOST. */
-  renew(lease: Lease, now: number, ttlMs: number): Lease;
-  /** Does nothing if the lease was already lost. */
-  release(lease: Lease): void;
-  /** Call in the transaction of every write that the lease protects. */
-  assertHeld(lease: Lease, now: number): void;
-}
 
 export function createLeaseRepository(db: Db): LeaseRepository {
   const acquire = db.prepare<unknown[], { epoch: number }>(
