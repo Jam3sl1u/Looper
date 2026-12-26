@@ -98,6 +98,12 @@ describe('settings', () => {
     ]);
   });
 
+  it('takes hosts instead of a yes for the network', () => {
+    const hosts = ['localhost', '*.example.com', 'npm.example.com:8443'];
+    const text = `version: 1\nchecks: [{ name: a, argv: [b], network: ${JSON.stringify(hosts)} }]\n`;
+    expect(parse(text).checks?.[0]?.network).toEqual(hosts);
+  });
+
   it.each([
     ['no command', '{ name: a }'],
     ['a string as argv', '{ name: a, argv: "pnpm test" }'],
@@ -105,6 +111,10 @@ describe('settings', () => {
     ['both forms', '{ name: a, argv: [b], shell: true, command: c }'],
     ['an empty program', '{ name: a, argv: [""] }'],
     ['an option-like name', '{ name: "--a", argv: [b] }'],
+    ['no host in its list', '{ name: a, argv: [b], network: [] }'],
+    ['an address as a host', '{ name: a, argv: [b], network: ["https://example.com/x"] }'],
+    ['every host', '{ name: a, argv: [b], network: ["*"] }'],
+    ['a whole top-level domain', '{ name: a, argv: [b], network: ["*.com"] }'],
   ])('rejects a check with %s', (_name, check) => {
     expect(failure(`version: 1\nchecks: [${check}]\n`).code).toBe('INVALID_CONFIG');
   });

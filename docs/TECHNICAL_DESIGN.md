@@ -796,11 +796,13 @@ checks:
 ```
 
 - Commands are argument arrays. A shell string needs an explicit `shell: true` and its own approval.
-- Each distinct command needs one approval per repository, keyed by a hash of argv, network flag and working directory.
-- Environment: `PATH`, `LANG`, `CI=1`, a private `HOME` and `TMPDIR`, plus names the user lists. No provider or cloud credentials.
+- Commands in the user's own configuration are approved by being there. Each distinct command that a **repository** proposes needs one approval per repository, keyed by a hash of argv, network and working directory. Until Phase 5 such commands are shown and not run.
+- Network: none by default. `network: true` allows the public package registries. A list of hosts allows these instead.
+- Environment: `PATH`, `LANG`, `CI=1`, a private `HOME` for the job and a private `TMPDIR` for the command, plus names the user lists. No provider or cloud credentials.
 - Files: write to the worktree and private directories. Reads of known credential locations are denied. The shared Git directory is read-only.
-- Logs: 10 MB per stream kept as head and tail, redacted, then stored as artifacts.
-- **Failure signature:** check name, exit class and normalized failing-test names where the output format is known (JUnit XML, TAP, Vitest or Jest JSON). Otherwise only the check name and exit code. In that case a check failing both before and after counts as pre-existing, and the result is marked `comparison: coarse` so that nobody mistakes it for a precise comparison.
+- Logs: both streams in one log, the first and last 1.5 MB, redacted, then stored as artifacts. Whole lines only, because half a secret is not recognized.
+- Exit codes 126 and 127, or a missing program, are `ERROR`: something is not installed, which says nothing about the code.
+- **Failure signature:** exit code and names of failing tests, if standard output is a complete report in a known format (JUnit XML, TAP, Vitest or Jest JSON) of at most 8 MB. A failure is pre-existing if every failing test also failed on the source with the same exit code. Otherwise the signature is check name, outcome and exit code. A check that fails the same way before and after then counts as pre-existing, and the result is marked `comparison: coarse` so that nobody mistakes it for a precise comparison.
 
 ## 14. Configuration and prompts
 
