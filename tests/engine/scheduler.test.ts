@@ -366,6 +366,15 @@ describe('leases', () => {
   });
 });
 
+it('can work on one job only, and leaves older ones alone', async () => {
+  const { world, storage, request } = start();
+  const engine = makeEngine(world, storage, finish);
+  const [older, wanted] = [engine.start(request), engine.start(request)];
+  await engine.run(never, { untilIdle: true, jobId: wanted.id });
+  expect(storage.jobs.get(older.id)?.state).toBe('QUEUED');
+  expect(storage.jobs.get(wanted.id)?.state).toBe('BLOCKED');
+});
+
 it('uses the settings that the job was started with', async () => {
   const { world, storage, request } = start();
   let seen: number | undefined;

@@ -12,7 +12,9 @@ import { FakeWorkspace } from './fake-workspace.js';
 import { makeConfig, makeRequest, makeWorld, type World } from './setup.js';
 
 export interface HarnessOptions {
-  /** Files of the source branch. The base branch has `src/app.ts` with the text "base". */
+  /** Files of the base branch. By default `src/app.ts` with the text "base". */
+  readonly base?: Readonly<Record<string, string>>;
+  /** Files of the source branch. */
   readonly files?: Readonly<Record<string, string>>;
   readonly agents?: Behavior;
   readonly checks?: CheckBehavior;
@@ -46,6 +48,7 @@ export interface Harness {
 }
 
 export function createHarness({
+  base = { 'src/app.ts': 'base' },
   files = { 'src/app.ts': 'ok' },
   agents,
   checks: behaviorOfChecks,
@@ -54,7 +57,7 @@ export function createHarness({
 }: HarnessOptions = {}): Harness {
   const world = makeWorld();
   const workspace = new FakeWorkspace(join(world.dataDir, 'worktrees'));
-  workspace.commitRef('main', { 'src/app.ts': 'base' });
+  workspace.commitRef('main', base);
   workspace.commitRef('feature', files, 'main');
   const provider = createFakeProvider({
     script: goodAgents(agents),

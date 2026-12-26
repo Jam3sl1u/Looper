@@ -6,6 +6,7 @@ import { applyEvent, inRun } from '../commit.js';
 import {
   answersSection,
   checksSection,
+  conventionsSections,
   diffSection,
   findingsSection,
   reportSection,
@@ -38,6 +39,7 @@ export const plan: StageHandler = async (context, job) => {
     timeoutMs: config.timeouts.planning,
     context: trustedContext(context, job, 'planning', before),
     untrusted: [
+      ...(await conventionsSections(context, job)),
       ...findingsSection(context, job, 'Findings to decide on', given),
       ...findingsSection(
         context,
