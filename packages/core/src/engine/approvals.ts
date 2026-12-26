@@ -30,6 +30,26 @@ export const isGranted = (
   subject: ApprovalRecord['subject'],
 ): boolean => granted(deps, job, kind).some((a) => a.subjectHash === hashOf(kind, subject));
 
+/** Allows charges beyond the plan, for this one job. */
+const OVERAGE = { scope: 'job' };
+
+export const overageAllowed = (deps: Pick<EngineDeps, 'store'>, job: JobRecord): boolean =>
+  isGranted(deps, job, 'PAID_OVERAGE', OVERAGE);
+
+/** Records the user's own decision. Call inside a transaction. */
+export function allowOverage(
+  deps: Pick<EngineDeps, 'store' | 'clock' | 'ids'>,
+  job: JobRecord,
+  actor: string,
+): void {
+  if (overageAllowed(deps, job)) return;
+  deps.store.approvals.grant(
+    requestApproval(deps, job, 'PAID_OVERAGE', OVERAGE),
+    actor,
+    deps.clock.now(),
+  );
+}
+
 /** Asks the user to allow something, unless that is already asked. Call inside a transaction. */
 export function requestApproval(
   deps: Pick<EngineDeps, 'store' | 'clock' | 'ids'>,
