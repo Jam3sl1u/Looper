@@ -2,8 +2,20 @@ import { createRedactor, createSandboxRunner, type Environment } from '@reviewlo
 import { type DoctorReport, runDoctor } from './doctor.js';
 import { createProviders } from './providers.js';
 
+export {
+  openRuntime,
+  type Runtime,
+  RuntimeError,
+  type RuntimeErrorCode,
+  type RuntimeOptions,
+} from './compose.js';
 export * from './doctor.js';
 export * from './providers.js';
+export type { JobReport } from './report.js';
+export { type Notice, type StartedJob, StartError, type StartRequest } from './start.js';
+export { ConfigError } from '@reviewloop/config';
+export { EngineError } from '@reviewloop/core';
+export { WorkspaceError } from '@reviewloop/core/ports';
 
 /** `runDoctor` for this machine. */
 export async function diagnose(options: {

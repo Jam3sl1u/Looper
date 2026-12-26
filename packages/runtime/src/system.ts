@@ -6,16 +6,16 @@ import { setTimeout as sleep } from 'node:timers/promises';
 /** The longest time that a timer of Node.js can take. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-export const systemClock: Clock = {
+export const systemClock = {
   now: Date.now,
-  async sleep(ms, signal) {
+  async sleep(ms: number, signal: AbortSignal): Promise<void> {
     const until = performance.now() + ms;
     for (let left = ms; left > 0; left = until - performance.now()) {
       await sleep(Math.min(left, MAX_TIMER_MS), undefined, { signal });
     }
     signal.throwIfAborted();
   },
-};
+} satisfies Clock;
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const RANDOM_BITS = 80n;
