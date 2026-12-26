@@ -73,6 +73,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-26 | 4.4 Instance lock, real clock and IDs, log file (8 tests) | `0aa76c2` |
 | 2026-12-26 | 4.4 The engine with its real parts; what a job needs before it starts (7 tests) | `a8a5f94` |
 | 2026-12-26 | 4.4 `reviewloop start` and `resume` (24 tests) | `625b6df` |
+| 2026-12-26 | 4.5 S01, S02, S03 and stop and resume through the command line, with real Git and real checks (5 tests) | `b1bc7d4` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
