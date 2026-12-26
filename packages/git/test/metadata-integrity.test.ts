@@ -138,6 +138,55 @@ describe('a worktree that is not as ReviewLoop left it', () => {
   });
 });
 
+// What was checked can change before it is used. A `git` in front of the real one does it then.
+describe('between the check and the use', () => {
+  /** A workspace that runs a shell script just before one kind of Git command. */
+  function interfere(worktreesDir: string, subcommand: string, script: string) {
+    const bin = makeTmpDir();
+    const PATH = process.env['PATH'] ?? '';
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh
+PATH='${PATH}'
+case " $* " in *" ${subcommand} "*) ${script} ;; esac
+exec git "$@"
+`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${PATH}` };
+    return createGitWorkspace({ env, worktreesDir });
+  }
+
+  it('a branch that moves is not overwritten', async () => {
+    const { repo, path, worktreesDir, prepare } = makeWorld({ a: '1' });
+    await prepare();
+    writeFileSync(join(path, 'a'), '2');
+    const theirs = repo.git('commit-tree', '-m', 'theirs', '-p', 'main', 'main^{tree}');
+    const move = `git -C '${repo.path}' update-ref 'refs/heads/${BRANCH}' ${theirs}`;
+    const workspace = interfere(worktreesDir, 'update-ref', move);
+    const checkpoint = workspace.checkpoint(path, { jobId: JOB, attemptId: 'att_1', message: 'x' });
+    await expect(checkpoint).rejects.toThrow();
+    expect(repo.git('rev-parse', BRANCH)).toBe(theirs);
+  });
+
+  it('a .git file that is replaced leads nowhere', async () => {
+    const { repo, path, worktreesDir, prepare } = makeWorld({ a: '1' });
+    await prepare();
+    writeFileSync(join(path, 'a'), '2');
+    const evil = makeTmpDir();
+    repo.git('init', '--quiet', evil);
+    const replace = `echo 'gitdir: ${evil}/.git' > '${path}/.git'`;
+    const workspace = interfere(worktreesDir, 'commit-tree', replace);
+    const { commit } = await workspace.checkpoint(path, {
+      jobId: JOB,
+      attemptId: 'att_1',
+      message: 'x',
+    });
+    expect(repo.git('rev-parse', BRANCH)).toBe(commit);
+    expect(repo.git('show', `${BRANCH}:a`)).toBe('2');
+  });
+});
+
 describe('after a crash', () => {
   /** As if the process had ended before the worktree was recorded as complete. */
   function forget(path: string): void {
