@@ -122,7 +122,7 @@ Never done, with or without approval, in this release: push, merge on a remote, 
 1. **Codex keeps other files private only by its own sandbox.** With our permission profile, the real program could not read a file outside the worktree, on Linux and macOS. Codex can read the repository's Git data, so a password written into a remote URL in `.git/config` could reach OpenAI. Use ReviewLoop only on **repositories you trust**.
 2. **Prompt injection cannot be fully prevented.** A hostile repository may get a bad change approved by the models. Reviewing the final diff yourself remains necessary.
 3. **Sandboxes are not virtual machines.** A kernel or Seatbelt flaw defeats them.
-4. **Approved setup commands with network access** can send out anything they can read in the worktree.
+4. **Setup and check commands with network access** can send out anything they can read in the worktree, but only to the public package registries or the hosts that the user lists.
 5. **Paid overage** is noticed only after a run reports it.
 6. **Codex does not report which model served a run**, so substitution there cannot be detected.
 7. **Other processes of the same user** can read the API token and database.
