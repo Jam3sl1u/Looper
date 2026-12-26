@@ -71,6 +71,8 @@ Detailed plan: [plans/PHASE_3.md](plans/PHASE_3.md).
 
 Goal: a real CLI run on a fixture repository. First useful milestone.
 
+Detailed plan: [plans/PHASE_4.md](plans/PHASE_4.md). It splits these tasks into smaller commits.
+
 | Task | Files | Tests | Size | Commit |
 |---|---|---|---|---|
 | 4.1 Git base | `packages/git/src/{exec,refs,preflight}.ts` | Detached, dirty, shallow, missing ref, submodule, odd file names, option-like refs | M | `feat(git): resolve and pin review inputs` |

@@ -1,6 +1,8 @@
 # Progress
 
-**Current phase:** 3, provider integration, is built and waits for review in [pull request 4](https://github.com/Jam3sl1u/Looper/pull/4). Merge Phase 2, [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3), first. Phase 4 has not started.
+**Current phase:** 4, Git and vertical slice. The [technical plan](plans/PHASE_4.md) is written; building has not started.
+
+**Phase 3 is not in `main` yet.** [Pull request 4](https://github.com/Jam3sl1u/Looper/pull/4) was merged into the Phase 2 branch, after that branch had been squashed into `main` with [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3). The Phase 4 branch contains it, and its pull request will bring it into `main`.
 
 **Integration with real accounts is unproven.** The real Codex and Claude programs have run, but only against a local server with a dummy key. No model has been called. Only the user can change that, with [the manual smoke test](research/PROVIDER_CAPABILITIES.md#7-manual-smoke-test-macos).
 
@@ -60,6 +62,7 @@ Nothing can review a real branch yet: Git and checks are still simulated (Phase 
 | 2026-12-24 | 3.7 Live smoke test, opt-in, not run yet | `f906c35` |
 | 2026-12-24 | Fixes found by the first CI runs with the real Claude program (Linux green) | `fa9f0be` |
 | 2026-12-24 | First macOS run: temporary files of Claude fixed, all green | `9d96338` |
+| 2026-12-26 | Phase 3 merged into the Phase 4 branch, content identical to pull request 4 | `f976fa8` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -136,10 +139,11 @@ Open items of the research, now:
 | 2026-12-23 | Work on a branch and open a pull request when done |
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
 | 2026-12-24 | Phase 2 was not finished or merged as believed: finish it first, then build Phase 3 in a pull request on top of it |
+| 2026-12-26 | Go-ahead for Phase 4: plan first, then build on another branch and open a pull request |
 
 ## Open
 
-- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Look at this in Phase 4, for example by calling the real `git` directly
+- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Phase 4 does not change this. Calling the real `git` directly could help
 - R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
@@ -148,6 +152,5 @@ Open items of the research, now:
 
 ## Next
 
-1. The user reviews and merges pull request 3, then 4.
+1. Phase 4, as planned in [PHASE_4.md](plans/PHASE_4.md).
 2. The user runs the manual smoke test on their Mac.
-3. Phase 4 (real Git and checks), after the user's go-ahead.
