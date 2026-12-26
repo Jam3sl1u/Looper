@@ -1,4 +1,10 @@
-import type { AgentQuestion, CheckOutcome, FindingStatus, JobSummary } from '@reviewloop/contracts';
+import type {
+  ApprovalKind,
+  AgentQuestion,
+  CheckOutcome,
+  FindingStatus,
+  JobSummary,
+} from '@reviewloop/contracts';
 import { isClosed, isCoarse, type JobRecord } from '@reviewloop/core';
 import type { Store } from '@reviewloop/core/ports';
 
@@ -23,6 +29,8 @@ export interface JobReport extends JobSummary {
     /** For a failure: its output did not name tests, so a new failure could look like the old one. */
     readonly comparison: 'precise' | 'coarse' | null;
   }[];
+  /** What the user has to allow before the job goes on. */
+  readonly approvals: readonly { readonly id: string; readonly kind: ApprovalKind }[];
   readonly questions: readonly ({ readonly id: string } & Pick<
     AgentQuestion,
     'question' | 'whyItMatters' | 'choices' | 'blocking'
@@ -39,6 +47,7 @@ export function reportOn(store: Store, job: JobRecord): JobReport {
   if (!repository || !config) throw new Error(`the records of ${job.id} are not complete`);
   const findings = store.findings.listByJob(job.id);
   const questions = store.questions.listByJob(job.id).filter((q) => q.status === 'OPEN');
+  const approvals = store.approvals.listByJob(job.id).filter((a) => a.status === 'PENDING');
   const run = store.validations
     .runsByJob(job.id)
     .findLast((r) => r.kind !== 'SETUP' && r.finishedAt !== null);
@@ -62,8 +71,7 @@ export function reportOn(store: Store, job: JobRecord): JobReport {
     maxIterations: job.limits['maxIterations'] ?? 1,
     openFindings: findings.filter((f) => !isClosed(f.status)).length,
     openQuestions: questions.length,
-    pendingApprovals: store.approvals.listByJob(job.id).filter((a) => a.status === 'PENDING')
-      .length,
+    pendingApprovals: approvals.length,
     supersedesJobId: job.supersedesJobId,
     version: job.version,
     lastSeq: store.events.lastSeq(job.id),
@@ -84,9 +92,11 @@ export function reportOn(store: Store, job: JobRecord): JobReport {
       name: check.checkName,
       required: check.required,
       outcome: check.outcome,
-      preExisting: check.preExisting,
+      // A baseline is what later results are compared with.
+      preExisting: check.preExisting || (run?.kind === 'BASELINE' && hasFailed(check.outcome)),
       comparison: hasFailed(check.outcome) ? (isCoarse(check) ? 'coarse' : 'precise') : null,
     })),
+    approvals: approvals.map(({ id, kind }) => ({ id, kind })),
     questions: questions.map(({ id, question: q }) => ({
       id,
       question: q.question,

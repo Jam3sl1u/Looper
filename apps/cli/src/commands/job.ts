@@ -40,6 +40,15 @@ function nextSteps(job: JobReport): string[] {
   return state === 'COMPLETED' ? [] : [`Continue with: reviewloop resume ${id}`];
 }
 
+const APPROVALS: Readonly<Record<JobReport['approvals'][number]['kind'], string>> = {
+  COMMAND: 'To run a new command',
+  SCOPE: 'To change more files than planned',
+  WAIVER: 'To accept that a required check fails',
+  NETWORK: 'To let a command use the network',
+  WEAKER_SANDBOX: 'To run with a weaker sandbox',
+  PAID_OVERAGE: 'To pay beyond the plan',
+};
+
 export function formatJob(job: JobReport): string {
   const lines = [
     `Job ${job.id}: ${job.state}${job.reasonCode === null ? '' : ` (${job.reasonCode})`}`,
@@ -69,6 +78,8 @@ export function formatJob(job: JobReport): string {
     lines.push(`  ${question}`, `    ${whyItMatters}`);
     for (const { label, consequence } of choices) lines.push(`    - ${label}: ${consequence}`);
   }
+  if (job.approvals.length > 0) lines.push('', 'Needs your approval');
+  for (const { kind } of job.approvals) lines.push(`  ${APPROVALS[kind]}`);
   const steps = nextSteps(job);
   if (steps.length > 0) lines.push('', 'Next', ...steps.map((step) => `  ${step}`));
   // Indentation is ours, the rest may come from anyone.

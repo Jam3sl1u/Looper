@@ -33,6 +33,7 @@ const job = (change: Partial<JobReport> = {}): JobReport => ({
   worktreePath: '/w',
   findings: [],
   checks: [],
+  approvals: [],
   questions: [],
   ...change,
 });
@@ -55,6 +56,12 @@ describe('a report', () => {
   it('says when to try again', () => {
     const text = formatJob(job({ state: 'RATE_LIMITED', retryAt: 0 }));
     expect(text).toContain('after 1970-01-01T00:00:00.000Z: reviewloop resume job_1');
+  });
+
+  it('says what needs an approval', () => {
+    const approvals = [{ id: 'apr_1', kind: 'WAIVER' }] as const;
+    const text = formatJob(job({ state: 'AWAITING_APPROVAL', approvals }));
+    expect(text).toContain('Needs your approval\n  To accept that a required check fails\n');
   });
 
   it('says that nothing was changed', () => {
