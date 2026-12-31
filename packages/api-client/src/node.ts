@@ -7,7 +7,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { type Client, createClient, DaemonUnreachable } from './index.js';
+import { type Client, createClient, DaemonUnreachable } from './client.js';
 
 export interface LocalOptions {
   readonly client: ClientKind;

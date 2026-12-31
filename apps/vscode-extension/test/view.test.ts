@@ -1,6 +1,7 @@
+import { newsOf } from '@reviewloop/api-client';
 import type { JobState, JobSummary } from '@reviewloop/contracts';
 import { describe, expect, it } from 'vitest';
-import { jobEntry, newsOf, statusOf } from '../src/view.js';
+import { jobEntry, statusOf } from '../src/view.js';
 
 const job = (state: JobState, change: Partial<JobSummary> = {}): JobSummary =>
   ({

@@ -1,6 +1,5 @@
-import type { Client } from '@reviewloop/api-client';
+import type { Client, Jobs } from '@reviewloop/api-client';
 import * as vscode from 'vscode';
-import type { Jobs } from './jobs.js';
 import { type Entry, jobEntry, partsOf } from './view.js';
 
 export function createTree(client: Client, jobs: Jobs) {

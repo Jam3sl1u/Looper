@@ -9,7 +9,7 @@
     "node": "^22.13.0 || ^24.0.0"
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && pnpm --dir apps/dashboard run bundle",
     "clean": "tsc -b --clean",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -39,9 +39,11 @@
     "@reviewloop/storage": "workspace:*",
     "@reviewloop/validation": "workspace:*",
     "@types/node": "22.20.8",
+    "axe-core": "4.14.1",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
     "fast-check": "5.0.1",
+    "playwright-core": "1.63.0",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",

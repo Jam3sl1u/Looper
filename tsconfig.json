@@ -9,6 +9,7 @@
   "references": [
     { "path": "apps/cli" },
     { "path": "apps/daemon" },
+    { "path": "apps/dashboard" },
     { "path": "apps/vscode-extension" },
     { "path": "packages/api-client" },
     { "path": "packages/config" },
