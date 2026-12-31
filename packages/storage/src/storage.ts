@@ -14,6 +14,7 @@ import { createOutboxRepository } from './repositories/outbox.js';
 import { createRepositoryRepository } from './repositories/repositories.js';
 import { createAgentRunRepository } from './repositories/agent-runs.js';
 import { createApprovalRepository } from './repositories/approvals.js';
+import { createApplyOperationRepository } from './repositories/apply-operations.js';
 import { createAuditRepository } from './repositories/audit.js';
 import { createCheckpointRepository } from './repositories/checkpoints.js';
 import { createFindingRepository } from './repositories/findings.js';
@@ -52,6 +53,7 @@ export function openStorage({ dataDir, now }: StorageOptions): Storage {
       agentRuns: createAgentRunRepository(db),
       approvals: createApprovalRepository(db),
       audit: createAuditRepository(db),
+      applyOperations: createApplyOperationRepository(db),
       checkpoints: createCheckpointRepository(db),
       findings: createFindingRepository(db),
       promptVersions: createPromptVersionRepository(db),

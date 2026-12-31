@@ -53,7 +53,9 @@ export type EngineErrorCode =
   | 'INVALID_ANSWER'
   | 'ALREADY_DECIDED'
   | 'SUBJECT_CHANGED'
-  | 'REASON_REQUIRED';
+  | 'REASON_REQUIRED'
+  | 'INVALID_TARGET'
+  | 'NO_CHECKPOINT';
 
 /** A request of the user that cannot be carried out. Nothing was changed. */
 export class EngineError extends Error {

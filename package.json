@@ -23,9 +23,11 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@reviewloop/api-client": "workspace:*",
     "@reviewloop/config": "workspace:*",
     "@reviewloop/contracts": "workspace:*",
     "@reviewloop/core": "workspace:*",
+    "@reviewloop/daemon": "workspace:*",
     "@reviewloop/git": "workspace:*",
     "@reviewloop/notifications": "workspace:*",
     "@reviewloop/provider-claude": "workspace:*",

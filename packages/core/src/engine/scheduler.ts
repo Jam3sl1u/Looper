@@ -3,6 +3,7 @@ import { WORK_STATES } from '@reviewloop/contracts';
 import type { JobRecord } from '../ports/index.js';
 import { applyEvent } from './commit.js';
 import { refresh } from './freshness.js';
+import { settleApplies } from './results.js';
 import { acquireLeases, runJob, type StopReason } from './runner.js';
 import type { EngineDeps, StageHandlers } from './types.js';
 
@@ -107,6 +108,7 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
       failures.length = 0;
       let refreshAt = -Infinity;
       try {
+        await settleApplies(deps);
         while (!signal.aborted && failures.length === 0) {
           if (deps.clock.now() >= refreshAt) {
             await refreshJobs(jobId);

@@ -28,6 +28,8 @@ function flushDir(path: string): void {
 export function createArtifactStore(db: Db, root: string): ArtifactStore {
   const tmp = join(root, 'tmp');
   ensurePrivateDir(root);
+  // A crash can leave files here. Nobody else writes: there is one engine for each directory.
+  rmSync(tmp, { recursive: true, force: true });
   ensurePrivateDir(tmp);
 
   // Two callers may describe the same bytes differently. Keep the cautious description.

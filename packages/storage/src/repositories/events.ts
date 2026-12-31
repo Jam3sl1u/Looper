@@ -22,6 +22,7 @@ export function createEventRepository(db: Db): EventRepository {
       'SELECT coalesce((SELECT seq FROM events WHERE job_id = ? ORDER BY job_seq DESC LIMIT 1), 0)',
     )
     .pluck();
+  const newest = db.prepare<[], number>('SELECT coalesce(max(seq), 0) FROM events').pluck();
   const toEvent = (row: unknown) => decode(EventEnvelope, row, 'events');
 
   return {
@@ -33,6 +34,6 @@ export function createEventRepository(db: Db): EventRepository {
     },
     listAfter: ({ seq, jobId, limit }) =>
       (jobId === undefined ? all.all(seq, limit) : ofJob.all(jobId, seq, limit)).map(toEvent),
-    lastSeq: (jobId) => last.get(jobId) ?? 0,
+    lastSeq: (jobId) => (jobId === undefined ? newest.get() : last.get(jobId)) ?? 0,
   };
 }

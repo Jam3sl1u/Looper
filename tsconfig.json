@@ -7,44 +7,20 @@
   },
   "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts", "apps/*/test/**/*.ts"],
   "references": [
-    {
-      "path": "apps/cli"
-    },
-    {
-      "path": "packages/config"
-    },
-    {
-      "path": "packages/contracts"
-    },
-    {
-      "path": "packages/core"
-    },
-    {
-      "path": "packages/git"
-    },
-    {
-      "path": "packages/notifications"
-    },
-    {
-      "path": "packages/provider-claude"
-    },
-    {
-      "path": "packages/provider-codex"
-    },
-    {
-      "path": "packages/provider-fake"
-    },
-    {
-      "path": "packages/runtime"
-    },
-    {
-      "path": "packages/security"
-    },
-    {
-      "path": "packages/storage"
-    },
-    {
-      "path": "packages/validation"
-    }
+    { "path": "apps/cli" },
+    { "path": "apps/daemon" },
+    { "path": "packages/api-client" },
+    { "path": "packages/config" },
+    { "path": "packages/contracts" },
+    { "path": "packages/core" },
+    { "path": "packages/git" },
+    { "path": "packages/notifications" },
+    { "path": "packages/provider-claude" },
+    { "path": "packages/provider-codex" },
+    { "path": "packages/provider-fake" },
+    { "path": "packages/runtime" },
+    { "path": "packages/security" },
+    { "path": "packages/storage" },
+    { "path": "packages/validation" }
   ]
 }

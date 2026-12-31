@@ -1,11 +1,7 @@
-import {
-  ConfigError,
-  EngineError,
-  RuntimeError,
-  StartError,
-  WorkspaceError,
-} from '@reviewloop/runtime';
+import { ApiFailure, DaemonUnreachable } from '@reviewloop/api-client';
+import { RuntimeError } from '@reviewloop/runtime';
 import { named, parse, parseCount, UsageError } from './args.js';
+import * as daemon from './commands/daemon.js';
 import { doctor } from './commands/doctor.js';
 import * as jobs from './commands/jobs.js';
 import { start } from './commands/start.js';
@@ -19,7 +15,7 @@ const USAGE = `Usage: reviewloop <command>
 
   start [options]
       Review a branch, fix what is found and repeat until it is ready. Works on a copy: your files,
-      index and branches stay as they are.
+      index and branches stay as they are. Ctrl-C leaves it running in the background.
       --repo <path>           Repository. Default: the current directory
       --source <ref>          What to review. Default: the branch that is checked out
       --base <ref>            What it will be merged into. Default: the main branch
@@ -29,10 +25,13 @@ const USAGE = `Usage: reviewloop <command>
       --accept-data-notice    Accept that code is sent to OpenAI and Anthropic
       --accept-no-checks      Accept a review without tests or a build
       --accept-command <hash> Run a command that the repository proposes. start shows the hash
+      --detach                Do not wait for the result
       --json                  Print the result as JSON
 
   jobs list                   The newest jobs
   jobs status <job>           State, findings, checks and what to do next
+  jobs follow <job>           Progress until it needs you or has ended
+  jobs findings <job>         Every finding, with its evidence
   jobs questions <job>        Open questions
   jobs answer <job> <question> --choice <id> | --answer <text>
   jobs approve <job> <approval> [--reason <text>] [--subject <hash>]
@@ -44,12 +43,26 @@ const USAGE = `Usage: reviewloop <command>
       --raise-limit <n>       New value of the limit that stopped it. Minutes, if it is a time
       --allow-overage         Pay beyond your plan
       --discard-partial-work  Give up files that nobody can account for. A copy is kept
-  jobs accept <job>           Close a ready job
+  jobs pause <job>
   jobs cancel <job>
-      Each of these takes --json.
+  jobs diff <job> [--iteration <n>]
+  jobs patch <job> --output <file>
+  jobs apply <job> [--to <branch>] [--cherry-pick] [--yes]
+      Bring the result into your branch and close the job. Never pushes.
+      --to <branch>           Default: the branch that was reviewed
+      --cherry-pick           Add the fixes to a branch that is somewhere else
+  jobs accept <job>           Close a ready job without applying it
+  jobs discard <job> [--yes]  Remove the files and the branch of an ended job
+      All but diff and patch take --json.
 
-Exit codes: 0 ready, 1 unexpected error, 2 wrong use, 4 needs you, 5 conflict, 6 failed or
-cancelled, 7 doctor found a problem.
+  cleanup [--days <n>]        Remove the files of reviews that ended 14 days ago or before
+
+  daemon start | stop | status
+      The background process. It starts by itself when it is needed.
+  daemon install | uninstall  Start it when you log in
+
+Exit codes: 0 ready, 1 unexpected error, 2 wrong use, 3 ReviewLoop does not run, 4 needs you,
+5 conflict, 6 failed or cancelled, 7 doctor found a problem.
 `;
 
 const JSON_FLAG = { json: { type: 'boolean' } } as const;
@@ -64,6 +77,7 @@ const START_FLAGS = {
   'accept-data-notice': { type: 'boolean' },
   'accept-no-checks': { type: 'boolean' },
   'accept-command': { type: 'string', multiple: true },
+  detach: { type: 'boolean' },
 } as const;
 
 const RESUME_FLAGS = {
@@ -84,9 +98,19 @@ const DECIDE_FLAGS = {
   reason: { type: 'string' },
 } as const;
 
+const APPLY_FLAGS = {
+  ...JSON_FLAG,
+  to: { type: 'string' },
+  'cherry-pick': { type: 'boolean' },
+  yes: { type: 'boolean' },
+} as const;
+
 /** Commands that take a job and nothing else. */
 const SIMPLE = new Map([
   ['status', jobs.status],
+  ['follow', jobs.follow],
+  ['findings', jobs.findings],
+  ['pause', jobs.pause],
   ['questions', jobs.questions],
   ['cancel', jobs.cancel],
   ['accept', jobs.accept],
@@ -126,11 +150,44 @@ function runJobs(args: readonly string[], context: CommandContext): Promise<numb
       json: values.json === true,
     });
   }
+  if (command === 'diff') {
+    const { values, positionals } = parse(rest, { iteration: { type: 'string' } });
+    const { job } = named('jobs diff', positionals, ['job']);
+    return jobs.diff(context, job, parseCount('--iteration', values.iteration));
+  }
+  if (command === 'patch') {
+    const { values, positionals } = parse(rest, { output: { type: 'string' } });
+    return jobs.patch(context, named('jobs patch', positionals, ['job']).job, values.output);
+  }
+  if (command === 'apply') {
+    const { values, positionals } = parse(rest, APPLY_FLAGS);
+    return jobs.apply(context, named('jobs apply', positionals, ['job']).job, {
+      to: values.to,
+      cherryPick: values['cherry-pick'] === true,
+      yes: values.yes === true,
+      json: values.json === true,
+    });
+  }
+  if (command === 'discard') {
+    const { values, positionals } = parse(rest, { ...JSON_FLAG, yes: { type: 'boolean' } });
+    const { job } = named('jobs discard', positionals, ['job']);
+    return jobs.discard(context, job, { yes: values.yes === true, json: values.json === true });
+  }
   const simple = SIMPLE.get(command);
   if (!simple) throw new UsageError(`Unknown command: jobs ${command}`.trimEnd());
   const { values, positionals } = parse(rest, JSON_FLAG);
   const { job } = named(`jobs ${command}`, positionals, ['job']);
   return simple(context, job, values.json === true);
+}
+
+const DAEMON = new Map(Object.entries(daemon));
+
+function runDaemon(args: readonly string[], context: CommandContext): Promise<number> {
+  const [name = '', ...rest] = args;
+  const command = DAEMON.get(name);
+  if (!command) throw new UsageError(`Unknown command: daemon ${name}`.trimEnd());
+  named(`daemon ${name}`, parse(rest, {}).positionals, []);
+  return command(context);
 }
 
 function run(command: string | undefined, args: string[], context: CommandContext) {
@@ -152,29 +209,29 @@ function run(command: string | undefined, args: string[], context: CommandContex
       acceptDataNotice: values['accept-data-notice'] === true,
       acceptNoChecks: values['accept-no-checks'] === true,
       acceptCommands: values['accept-command'] ?? [],
+      detach: values.detach === true,
       json: values.json === true,
     });
   }
+  if (command === 'cleanup') {
+    const { values, positionals } = parse(args, { days: { type: 'string' } });
+    named('cleanup', positionals, []);
+    return jobs.cleanup(context, parseCount('--days', values.days) ?? 14);
+  }
+  if (command === 'daemon') return runDaemon(args, context);
   if (command === 'jobs') return runJobs(args, context);
   throw new UsageError(
     command === undefined ? 'A command is missing.' : `Unknown command: ${command}`,
   );
 }
 
-/** The job is not, or no longer, in the state that the command is for. */
-const CONFLICTS: ReadonlySet<string> = new Set([
-  'ILLEGAL_TRANSITION',
-  'ALREADY_ANSWERED',
-  'ALREADY_DECIDED',
-  'SUBJECT_CHANGED',
-]);
-
 /** The exit code of an error that the user can do something about, or null. */
 function exitCodeOfError(error: unknown): number | null {
-  if (error instanceof StartError) return error.code === 'NOT_ACCEPTED' ? 4 : 2;
-  if (error instanceof RuntimeError) return error.code === 'ALREADY_RUNNING' ? 5 : 2;
-  if (error instanceof EngineError) return CONFLICTS.has(error.code) ? 5 : 2;
-  return error instanceof ConfigError || error instanceof WorkspaceError ? 2 : null;
+  if (error instanceof DaemonUnreachable) return 3;
+  if (error instanceof RuntimeError) return 5;
+  if (!(error instanceof ApiFailure) || error.status >= 500) return null;
+  if (error.code === 'NOT_ACCEPTED') return 4;
+  return error.status === 409 ? 5 : 2;
 }
 
 /** Runs one command and returns the exit code. Codes: section 16 of the technical design. */

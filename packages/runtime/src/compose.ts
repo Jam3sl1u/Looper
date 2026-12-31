@@ -1,14 +1,28 @@
 import { createPromptRenderer, resolveAppPaths } from '@reviewloop/config';
-import { type EventEnvelope, type Remedy, WORK_STATES } from '@reviewloop/contracts';
+import {
+  type ApplyResponse,
+  type ChangedFiles,
+  type DiscardRequest,
+  type EventEnvelope,
+  type JobDetails,
+  type JobHistory,
+  type JobSummary,
+  type Remedy,
+  type StartJobRequest,
+  type StartJobResponse,
+  WORK_STATES,
+} from '@reviewloop/contracts';
 import {
   type Actor,
   type AnswerRequest,
+  type ApplyRequest,
   createEngine,
   type DecisionRequest,
   type EngineDeps,
+  EngineError,
   type JobRecord,
 } from '@reviewloop/core';
-import { createGit, createGitWorkspace } from '@reviewloop/git';
+import { createGit, createGitWorkspace, listChanges, patchOf, readFileAt } from '@reviewloop/git';
 import { createDesktopNotifier, type Notifier, runDelivery } from '@reviewloop/notifications';
 import {
   createRedactor,
@@ -20,10 +34,12 @@ import { acquireInstanceLock, openStorage } from '@reviewloop/storage';
 import { createCheckRunner } from '@reviewloop/validation';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { diagnose } from './diagnose.js';
+import type { DoctorReport } from './doctor.js';
 import { createLogger } from './logging.js';
 import { createProviders } from './providers.js';
-import { type JobReport, reportOn } from './report.js';
-import { startJob, type StartedJob, type StartRequest } from './start.js';
+import { detailsOf, historyOf, summaryOf } from './report.js';
+import { startJob } from './start.js';
 import { createIdSource, systemClock } from './system.js';
 
 export type RuntimeErrorCode = 'ALREADY_RUNNING' | 'JOB_NOT_FOUND';
@@ -51,35 +67,49 @@ export interface RuntimeOptions {
 }
 
 export interface Runtime {
-  /** Creates a job. It does not run yet. */
-  start(request: StartRequest): Promise<StartedJob>;
-  /**
-   * Lets a job that was stopped, paused, rate limited or blocked go on. A blocked one that is given
-   * no remedy just tries again. It does not run yet.
-   */
-  resume(jobId: string, remedy?: Remedy): JobReport;
+  /** A private directory of this user. */
+  readonly dataDir: string;
+  start(request: StartJobRequest, by?: Actor): Promise<StartJobResponse>;
+  details(jobId: string): JobDetails;
   /** Newest first. */
-  list(limit: number): JobReport[];
-  answer(questionId: string, answer: AnswerRequest): JobReport;
-  decide(approvalId: string, request: DecisionRequest): JobReport;
-  cancel(jobId: string): JobReport;
+  list(filter: { readonly before?: string; readonly limit: number }): JobSummary[];
+  history(jobId: string): JobHistory;
+  /** Text that belongs to a job, by its hash. */
+  log(jobId: string, sha256: string): Buffer;
+  /** What ReviewLoop changed, in all or in one round of fixes. */
+  changes(jobId: string, iteration?: number): Promise<ChangedFiles>;
+  /** The same as a patch. */
+  patch(jobId: string, iteration?: number): Promise<Buffer>;
+  /** A text file at one of the commits of a job, or null. */
+  file(jobId: string, commit: string, path: string): Promise<string | null>;
+  pause(jobId: string, by?: Actor): JobDetails;
+  /** Lets a job go on that was stopped or blocked. */
+  resume(jobId: string, remedy?: Remedy, by?: Actor): JobDetails;
+  cancel(jobId: string, by?: Actor): JobDetails;
+  answer(jobId: string, questionId: string, answer: AnswerRequest, by?: Actor): JobDetails;
+  decide(jobId: string, approvalId: string, request: DecisionRequest, by?: Actor): JobDetails;
   /** Ends a ready job without applying its result. */
-  accept(jobId: string): Promise<JobReport>;
-  /**
-   * Works on one job until it needs the user or has ended, or until the signal is aborted. Then the
-   * job can be resumed.
-   */
-  run(
-    jobId: string,
-    signal: AbortSignal,
-    onEvent?: (event: EventEnvelope) => void,
-  ): Promise<JobReport>;
-  report(jobId: string): JobReport;
+  accept(jobId: string, by?: Actor): Promise<JobDetails>;
+  apply(jobId: string, request: ApplyRequest, by?: Actor): Promise<ApplyResponse>;
+  discard(jobId: string, branch: DiscardRequest['branch'], by?: Actor): Promise<JobDetails>;
+  /** Events after a position, oldest first. */
+  events(from: {
+    readonly seq: number;
+    readonly jobId?: string;
+    readonly limit: number;
+  }): EventEnvelope[];
+  lastSeq(): number;
+  doctor(signal: AbortSignal): Promise<DoctorReport>;
+  /** Works on every job and shows notifications, until the signal is aborted. */
+  serve(signal: AbortSignal): Promise<void>;
+  logError(event: string, error: unknown): void;
   close(): Promise<void>;
 }
 
-/** How often to look for new events to show. */
-const FOLLOW_MS = 200;
+/** Whoever can use this data directory. */
+const LOCAL_USER: Actor = { actor: 'user', client: 'cli' };
+/** How often to look for new events to log. */
+const FOLLOW_MS = 1000;
 const PAGE = 200;
 
 /** The engine with all its real parts, on the data of this user. */
@@ -89,10 +119,7 @@ export function openRuntime(options: RuntimeOptions): Runtime {
   const { configDir, dataDir, logDir } = paths;
   const lock = acquireInstanceLock(dataDir);
   if (!lock) {
-    throw new RuntimeError(
-      'ALREADY_RUNNING',
-      'ReviewLoop is already running for this user. It works on one review at a time for now.',
-    );
+    throw new RuntimeError('ALREADY_RUNNING', 'ReviewLoop is already running for this user.');
   }
   let storage;
   try {
@@ -128,7 +155,6 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     maxConcurrentJobs: 1,
   };
   const engine = createEngine(options.wrap?.(deps) ?? deps);
-  const by: Actor = { actor: 'user', client: 'cli' };
   const delivery = {
     store,
     clock: systemClock,
@@ -146,62 +172,135 @@ export function openRuntime(options: RuntimeOptions): Runtime {
       }),
     );
   }
-  let settled: Promise<void> | undefined;
 
   const find = (jobId: string): JobRecord => {
     const job = store.jobs.get(jobId);
     if (!job) throw new RuntimeError('JOB_NOT_FOUND', `there is no job ${jobId}`);
     return job;
   };
-  const report = (jobId: string): JobReport => reportOn(store, find(jobId));
+  const details = (jobId: string): JobDetails => detailsOf(store, find(jobId));
+  const git = createGit(env);
+  const rootOf = (job: JobRecord): string => {
+    const repository = store.repositories.get(job.repositoryId);
+    if (!repository) throw new Error('the repository of the job is missing');
+    return repository.rootPath;
+  };
+
+  function range(job: JobRecord, iteration?: number): { from: string; to: string } {
+    const checkpoints = store.checkpoints.listByJob(job.id);
+    const ofIteration = (attemptId: string): number | undefined => {
+      const id = store.attempts.get(attemptId)?.iterationId;
+      return store.iterations.listByJob(job.id).find((i) => i.id === id)?.number;
+    };
+    const wanted =
+      iteration === undefined
+        ? checkpoints
+        : checkpoints.filter((c) => ofIteration(c.attemptId) === iteration);
+    const [first, last] = [wanted[0], wanted.at(-1)];
+    if (!first || !last) throw new EngineError('NO_CHECKPOINT', 'nothing was changed yet');
+    return { from: first.parentSha, to: last.commitSha };
+  }
+
+  const belongsTo = (what: string, id: string, jobId: string, owner?: string | null): void => {
+    if (owner !== find(jobId).id) {
+      throw new EngineError('NOT_FOUND', `${jobId} has no ${what} ${id}`);
+    }
+  };
 
   return {
-    report,
-    start: (request) =>
+    dataDir,
+    start: (request, by) =>
       startJob(
-        { git: createGit(env), store, engine, ids, configDir, now: systemClock.now },
+        {
+          git,
+          store,
+          engine,
+          ids,
+          configDir,
+          now: systemClock.now,
+          actor: by?.actor ?? 'user',
+        },
         request,
       ),
-    resume(jobId, remedy) {
+    details,
+    list: (filter) => store.jobs.list(filter).map((job) => summaryOf(store, job)),
+    history: (jobId) => historyOf(store, find(jobId)),
+    log(jobId, sha256) {
+      const logs = historyOf(store, find(jobId)).attempts.flatMap((a) => a.logs);
+      if (!logs.some((log) => log.sha256 === sha256)) {
+        throw new EngineError('NOT_FOUND', `${jobId} has no log ${sha256}`);
+      }
+      return store.artifacts.get(sha256);
+    },
+    async changes(jobId, iteration) {
+      const job = find(jobId);
+      const { from, to } = range(job, iteration);
+      return { from, to, items: await listChanges(git, rootOf(job), from, to) };
+    },
+    patch(jobId, iteration) {
+      const job = find(jobId);
+      const { from, to } = range(job, iteration);
+      return patchOf(git, rootOf(job), from, to);
+    },
+    file(jobId, commit, path) {
+      const job = find(jobId);
+      const commits = [
+        job.sourceCommit,
+        job.baseCommit,
+        ...store.checkpoints.listByJob(job.id).map((c) => c.commitSha),
+      ];
+      if (!commits.includes(commit)) {
+        throw new EngineError('NOT_FOUND', `${commit} is no commit of ${jobId}`);
+      }
+      return readFileAt(git, rootOf(job), commit, path);
+    },
+    pause: (jobId, by) => details(engine.pause(find(jobId).id, by).id),
+    resume(jobId, remedy, by) {
       const { state } = find(jobId);
       if (state === 'BLOCKED') engine.resume(jobId, remedy ?? { kind: 'RETRY' }, by);
+      // Everything else goes on by itself, or waits for something else than this.
       else if (remedy || state === 'PAUSED' || state === 'RATE_LIMITED') {
         engine.resume(jobId, remedy, by);
       }
-      return report(jobId);
+      return details(jobId);
     },
-    list: (limit) => store.jobs.list({ limit }).map((job) => reportOn(store, job)),
-    answer: (questionId, answer) => report(engine.answer(questionId, answer, by).id),
-    decide: (approvalId, request) => report(engine.decide(approvalId, request, by).id),
-    cancel: (jobId) => report(engine.cancel(jobId, by).id),
-    accept: async (jobId) => report((await engine.accept(jobId, by)).id),
-    async run(jobId, signal, onEvent) {
-      let seq = store.events.lastSeq(find(jobId).id);
+    cancel: (jobId, by) => details(engine.cancel(find(jobId).id, by).id),
+    answer(jobId, questionId, answer, by = LOCAL_USER) {
+      belongsTo('question', questionId, jobId, store.questions.get(questionId)?.jobId);
+      return details(engine.answer(questionId, answer, by).id);
+    },
+    decide(jobId, approvalId, request, by = LOCAL_USER) {
+      belongsTo('approval', approvalId, jobId, store.approvals.get(approvalId)?.jobId);
+      return details(engine.decide(approvalId, request, by).id);
+    },
+    accept: async (jobId, by) => details((await engine.accept(find(jobId).id, by)).id),
+    apply: (jobId, request, by) => engine.apply(jobId, request, by),
+    discard: async (jobId, branch, by) => details((await engine.discard(jobId, branch, by)).id),
+    events: (from) => store.events.listAfter(from),
+    lastSeq: () => store.events.lastSeq(),
+    doctor: (signal) => diagnose({ env, home, signal }),
+    async serve(signal) {
+      let seq = store.events.lastSeq();
       const follow = (): void => {
-        for (;;) {
-          const events = store.events.listAfter({ seq, jobId, limit: PAGE });
-          for (const event of events) {
-            seq = event.seq;
-            const { from, to } = event.payload;
-            logger.info(`job.${event.type}`, {
-              job: jobId,
-              attempt: event.attemptId,
-              ...(typeof from === 'string' && { from }),
-              ...(typeof to === 'string' && { to }),
-            });
-            onEvent?.(event);
-          }
-          if (events.length < PAGE) return;
+        for (const event of store.events.listAfter({ seq, limit: PAGE })) {
+          seq = event.seq;
+          const { from, to } = event.payload;
+          logger.info(`job.${event.type}`, {
+            job: event.jobId,
+            attempt: event.attemptId,
+            ...(typeof from === 'string' && { from }),
+            ...(typeof to === 'string' && { to }),
+          });
         }
       };
       const timer = setInterval(follow, FOLLOW_MS);
       const finished = new AbortController();
       const delivering = runDelivery(delivery, finished.signal);
       try {
-        await (settled ??= endLeftovers());
-        await engine.run(signal, { untilIdle: true, jobId });
+        await endLeftovers();
+        await engine.run(signal);
       } catch (error) {
-        logger.error('engine.failed', error, { job: jobId });
+        logger.error('engine.failed', error, {});
         throw error;
       } finally {
         clearInterval(timer);
@@ -209,7 +308,9 @@ export function openRuntime(options: RuntimeOptions): Runtime {
         await delivering;
         follow();
       }
-      return report(jobId);
+    },
+    logError: (event, error) => {
+      logger.error(event, error, {});
     },
     async close() {
       try {

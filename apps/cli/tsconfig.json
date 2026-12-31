@@ -8,5 +8,18 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/runtime" }]
+  "references": [
+    {
+      "path": "../../packages/api-client"
+    },
+    {
+      "path": "../../packages/contracts"
+    },
+    {
+      "path": "../daemon"
+    },
+    {
+      "path": "../../packages/runtime"
+    }
+  ]
 }

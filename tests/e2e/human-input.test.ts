@@ -1,13 +1,13 @@
 import { answer } from '@reviewloop/provider-fake';
-import type { JobReport } from '@reviewloop/runtime';
+import type { JobDetails } from '@reviewloop/contracts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixAsPlanned, question, reportOf, reviewOf } from '../support/engine/agents.js';
 import { canRunChecks, makeSlice } from '../support/slice.js';
 
 const files = { 'src/app.ts': 'BUG leak\n' };
-const parsed = (text: string) => JSON.parse(text) as JobReport;
+const parsed = (text: string) => JSON.parse(text) as JobDetails;
 
 describe.skipIf(!canRunChecks)('the command line', () => {
   it('shows a question, takes the answer and goes on', async () => {
@@ -22,7 +22,9 @@ describe.skipIf(!canRunChecks)('the command line', () => {
     });
     const { job, code } = await slice.start();
     expect(code).toBe(4);
-    expect(slice.notifications).toEqual([expect.stringContaining('has a question for you.')]);
+    await vi.waitFor(() => {
+      expect(slice.notifications).toEqual([expect.stringContaining('has a question for you.')]);
+    });
     const [asked] = job.questions;
     const id = asked?.id ?? '';
 
@@ -34,10 +36,12 @@ describe.skipIf(!canRunChecks)('the command line', () => {
     expect((await slice.run(['jobs', 'answer', job.id, 'qst_1', '--answer', 'x'])).code).toBe(2);
     const answered = ['jobs', 'answer', job.id, id, '--choice', 'short'];
     expect(await slice.run(answered)).toMatchObject({ code: 0 });
-    expect((await slice.run(answered)).code).toBe(2);
+    expect((await slice.run(answered)).code).toBe(5);
 
     expect(await slice.run(['jobs', 'resume', job.id])).toMatchObject({ code: 0 });
-    expect(slice.notifications.at(-1)).toContain('is ready.');
+    await vi.waitFor(() => {
+      expect(slice.notifications.at(-1)).toContain('is ready.');
+    });
     const listed = await slice.run(['jobs', 'list']);
     expect(listed.stdout).toMatch(new RegExp(`^${job.id}  READY_TO_MERGE .*refs/heads/feature`));
     expect(await slice.run(['jobs', 'accept', job.id])).toMatchObject({ code: 0 });

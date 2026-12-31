@@ -1,9 +1,10 @@
-import { type JobReport, type Notice, type Runtime, type StartedJob } from '@reviewloop/runtime';
+import { ApiFailure, type Client } from '@reviewloop/api-client';
+import { Notice, type StartJobRequest, type StartJobResponse } from '@reviewloop/contracts';
 import { resolve } from 'node:path';
 import type { CommandContext } from '../context.js';
+import { connect } from '../connect.js';
 import { plain, toJson } from '../text.js';
-import { withRuntime } from '../with-runtime.js';
-import { exitCodeOf, formatJob } from './job.js';
+import { follow } from './follow.js';
 
 export interface StartOptions {
   readonly repo: string | undefined;
@@ -16,6 +17,8 @@ export interface StartOptions {
   readonly acceptNoChecks: boolean;
   /** Hashes of proposed commands. */
   readonly acceptCommands: readonly string[];
+  /** Does not wait for the result. */
+  readonly detach: boolean;
   readonly json: boolean;
 }
 
@@ -28,7 +31,8 @@ interface NoticeText {
 }
 
 /** What the user has to know before they agree, and how to agree without a terminal. */
-function noticeText(notice: Notice, path: string): NoticeText {
+function noticeText(notice: Notice): NoticeText {
+  const path = plain(notice.repositoryPath);
   if (notice.kind === 'DATA') {
     return {
       flag: '--accept-data-notice',
@@ -51,7 +55,7 @@ Without tests or a build, nothing but the opinion of the models says that a fix 
     };
   }
   return {
-    flag: `--accept-command ${notice.hash}`,
+    flag: `--accept-command ${notice.key}`,
     question: 'Type "yes" to run it in every review of this repository: ',
     text: `The repository proposes the ${notice.purpose} "${plain(notice.name)}":
   ${plain(JSON.stringify(notice.argv))}
@@ -60,7 +64,7 @@ It would run in the sandbox, without network.
   };
 }
 
-function describeStart(job: StartedJob): string {
+function describeStart(job: StartJobResponse): string {
   const { uncommittedFiles, secretFiles, proposals, ignoredSettings, repositoryConfigPath } = job;
   const lines = [`Job ${job.jobId}: ${job.sourceRef} against ${job.baseRef}`];
   if (uncommittedFiles > 0) {
@@ -76,7 +80,7 @@ function describeStart(job: StartedJob): string {
     lines.push(`Not run: the repository proposes the ${kind} "${name}": ${JSON.stringify(argv)}`);
   }
   if (proposals.length > 0) lines.push(`To run them, add them to ${repositoryConfigPath}`);
-  for (const { path } of ignoredSettings) {
+  for (const path of ignoredSettings) {
     lines.push(
       `Ignored: ${path} in .reviewloop.yaml, because it is less strict than your settings.`,
     );
@@ -84,46 +88,56 @@ function describeStart(job: StartedJob): string {
   return `${lines.map(plain).join('\n')}\n`;
 }
 
-/** Works on a job, shows its progress, and prints how it ended. */
-export async function follow(
-  runtime: Runtime,
-  jobId: string,
-  { signal, stdout, stderr }: CommandContext,
-  json: boolean,
-): Promise<number> {
-  const job: JobReport = await runtime.run(jobId, signal, ({ payload }) => {
-    const { from, to } = payload;
-    if (typeof to === 'string' && to !== from) stderr(`${plain(to)}\n`);
-  });
-  if (signal.aborted) stderr('Stopped.\n');
-  stdout(json ? toJson(job) : formatJob(job));
-  return exitCodeOf(job);
+/** Starts the job, and asks for each thing that the user has not decided for this repository. */
+async function request(
+  client: Client,
+  first: StartJobRequest,
+  { ask, stderr }: CommandContext,
+): Promise<StartJobResponse> {
+  const accept = [...(first.accept ?? [])];
+  const decline: string[] = [];
+  for (;;) {
+    try {
+      return await client.start({ ...first, accept, decline });
+    } catch (error) {
+      const notice =
+        error instanceof ApiFailure && error.code === 'NOT_ACCEPTED'
+          ? Notice.safeParse(error.details['notice']).data
+          : undefined;
+      if (!notice) throw error;
+      const { flag, text, question } = noticeText(notice);
+      stderr(`${text}\n`);
+      if (ask && (await ask(question)).trim().toLowerCase() === 'yes') accept.push(notice.key);
+      else {
+        if (!ask) stderr(`To accept this once for this repository, add ${flag}\n`);
+        decline.push(notice.key);
+      }
+    }
+  }
 }
 
-export function start(context: CommandContext, options: StartOptions): Promise<number> {
-  const { stderr, ask, cwd } = context;
-  const isAccepted = (notice: Notice): boolean => {
-    if (notice.kind === 'COMMAND') return options.acceptCommands.includes(notice.hash);
-    return notice.kind === 'DATA' ? options.acceptDataNotice : options.acceptNoChecks;
-  };
-  return withRuntime(context, async (runtime) => {
-    const job = await runtime.start({
-      path: resolve(cwd, options.repo ?? '.'),
-      source: options.source,
-      base: options.base,
-      profile: options.profile,
-      maxIterations: options.maxIterations,
-      supersedes: options.supersedes,
-      async accept(notice, path) {
-        if (isAccepted(notice)) return true;
-        const { flag, text, question } = noticeText(notice, plain(path));
-        stderr(`${text}\n`);
-        if (ask) return (await ask(question)).trim().toLowerCase() === 'yes';
-        stderr(`To accept this once for this repository, add ${flag}\n`);
-        return false;
-      },
-    });
-    stderr(describeStart(job));
-    return follow(runtime, job.jobId, context, options.json);
-  });
+export async function start(context: CommandContext, options: StartOptions): Promise<number> {
+  const { source, base, profile, maxIterations, supersedes } = options;
+  const client = await connect(context);
+  const job = await request(
+    client,
+    {
+      repoPath: resolve(context.cwd, options.repo ?? '.'),
+      ...(source !== undefined && { source }),
+      ...(base !== undefined && { base }),
+      ...(profile !== undefined && { profile }),
+      ...(maxIterations !== undefined && { maxIterations }),
+      ...(supersedes !== undefined && { supersedes }),
+      accept: [
+        ...(options.acceptDataNotice ? ['data'] : []),
+        ...(options.acceptNoChecks ? ['no-checks'] : []),
+        ...options.acceptCommands,
+      ],
+    },
+    context,
+  );
+  context.stderr(describeStart(job));
+  if (!options.detach) return follow(client, job.jobId, context, { json: options.json });
+  context.stdout(options.json ? toJson({ jobId: job.jobId }) : `${job.jobId}\n`);
+  return 0;
 }

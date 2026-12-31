@@ -1,11 +1,15 @@
 #!/usr/bin/env node
+import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { runCli } from './cli.js';
+import { launchDaemon } from './daemon-process.js';
 import { plain } from './text.js';
 
 const controller = new AbortController();
-// The first signal stops cleanly, so that no provider program is left. A second one ends at once.
+// The first signal stops cleanly, and the daemon leaves no provider program behind. A second one ends at once.
 for (const name of ['SIGINT', 'SIGTERM'] as const) {
   process.on(name, () => {
     if (controller.signal.aborted) process.exit(6);
@@ -32,6 +36,10 @@ try {
     home: homedir(),
     cwd: process.cwd(),
     ...(process.stdin.isTTY && process.stderr.isTTY && { ask }),
+    launch: () => launchDaemon(fileURLToPath(import.meta.url), process.env, homedir()),
+    system: async (command, args) => {
+      await promisify(execFile)(command, [...args]);
+    },
     signal: controller.signal,
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),

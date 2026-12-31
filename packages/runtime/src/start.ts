@@ -1,64 +1,31 @@
 import {
   adoptCommands,
   type CommandProposal,
-  type ConfigNotice,
   freezeJobConfig,
   loadConfig,
   loadPrompts,
   REPOSITORY_FILE,
 } from '@reviewloop/config';
-import { type Id, idSchema } from '@reviewloop/contracts';
+import {
+  idSchema,
+  type Notice,
+  type StartJobRequest,
+  type StartJobResponse,
+} from '@reviewloop/contracts';
 import { approvalHash, type Engine } from '@reviewloop/core';
 import type { IdSource, RepositoryRecord, Store } from '@reviewloop/core/ports';
 import { type Git, inspectRepository, readFileAt } from '@reviewloop/git';
 import { join } from 'node:path';
 
-/** Something the user has to agree to once for each repository. */
-export type Notice =
-  | { readonly kind: 'DATA' }
-  | { readonly kind: 'NO_CHECKS' }
-  /** A command that the repository proposes. The hash stands for exactly this command. */
-  | {
-      readonly kind: 'COMMAND';
-      readonly hash: string;
-      readonly name: string;
-      readonly purpose: CommandProposal['kind'];
-      readonly argv: readonly string[];
-    };
-
-export interface StartRequest {
-  /** A path in the checkout. */
-  readonly path: string;
-  readonly source?: string | undefined;
-  readonly base?: string | undefined;
-  readonly profile?: string | undefined;
-  readonly maxIterations?: number | undefined;
-  readonly supersedes?: string | undefined;
-  /** Asks the user. Called only for what the user has not agreed to before. */
-  readonly accept: (notice: Notice, repositoryPath: string) => Promise<boolean>;
-}
-
-export interface StartedJob {
-  readonly jobId: Id<'job'>;
-  readonly repositoryPath: string;
-  readonly sourceRef: string;
-  readonly baseRef: string;
-  /** Changed files in the checkout that are not part of the review. */
-  readonly uncommittedFiles: number;
-  readonly secretFiles: readonly string[];
-  /** Commands that the repository proposes and the user did not approve. They do not run. */
-  readonly proposals: readonly CommandProposal[];
-  readonly ignoredSettings: readonly ConfigNotice[];
-  /** Where the user can put commands and settings for this repository. */
-  readonly repositoryConfigPath: string;
-}
-
+/** The user has to decide something first, or gave an ID that cannot be one. */
 export class StartError extends Error {
   override readonly name = 'StartError';
 
   constructor(
     readonly code: 'NOT_ACCEPTED' | 'INVALID_JOB_ID',
     message: string,
+    /** What to ask. Null if the user said no. */
+    readonly notice: Notice | null = null,
   ) {
     super(message);
   }
@@ -71,17 +38,24 @@ export interface StartDeps {
   readonly ids: IdSource;
   readonly configDir: string;
   readonly now: () => number;
+  readonly actor: string;
 }
 
-/** Checks everything that needs no provider, asks for what the user must accept, creates the job. */
-export async function startJob(deps: StartDeps, request: StartRequest): Promise<StartedJob> {
-  const { git, store, engine, ids, configDir, now } = deps;
+/**
+ * Checks everything that needs no provider and creates the job. Stops at the first thing that the
+ * user has not decided yet.
+ */
+export async function startJob(
+  deps: StartDeps,
+  request: StartJobRequest,
+): Promise<StartJobResponse> {
+  const { git, store, engine, ids, configDir, now, actor } = deps;
   const supersedes = idSchema('job').optional().safeParse(request.supersedes);
   if (!supersedes.success) {
     throw new StartError('INVALID_JOB_ID', `"${request.supersedes ?? ''}" is not a job ID`);
   }
   const { repository, source, base, uncommittedFiles, secretFiles } = await inspectRepository(git, {
-    path: request.path,
+    path: request.repoPath,
     ...(request.source !== undefined && { source: request.source }),
     ...(request.base !== undefined && { base: request.base }),
   });
@@ -120,8 +94,13 @@ export async function startJob(deps: StartDeps, request: StartRequest): Promise<
     repositoryId: known.id,
   });
 
+  const isAccepted = (notice: Notice): boolean => {
+    if (request.accept?.includes(notice.key)) return true;
+    if (request.decline?.includes(notice.key)) return false;
+    throw new StartError('NOT_ACCEPTED', 'the user has to decide something first', notice);
+  };
   if (known.disclosureAcceptedAt === null) {
-    if (!(await request.accept({ kind: 'DATA' }, rootPath))) {
+    if (!isAccepted({ kind: 'DATA', key: 'data', repositoryPath: rootPath })) {
       throw new StartError(
         'NOT_ACCEPTED',
         'Not started, because sending code to the providers was not accepted.',
@@ -135,9 +114,8 @@ export async function startJob(deps: StartDeps, request: StartRequest): Promise<
     const subject = { argv, network: false, directory: '.' };
     const hash = approvalHash('COMMAND', subject);
     if (!store.approvals.isGrantedForRepository(known.id, 'COMMAND', hash)) {
-      if (!(await request.accept({ kind: 'COMMAND', hash, name, purpose, argv }, rootPath))) {
-        continue;
-      }
+      const notice = { key: hash, repositoryPath: rootPath, name, purpose, argv: [...argv] };
+      if (!isAccepted({ kind: 'COMMAND', ...notice })) continue;
       store.tx(() => {
         const at = now();
         const { id } = store.approvals.insert({
@@ -149,9 +127,9 @@ export async function startJob(deps: StartDeps, request: StartRequest): Promise<
           subject,
           createdAt: at,
         });
-        store.approvals.decide(id, { status: 'GRANTED', actor: 'user', at });
+        store.approvals.decide(id, { status: 'GRANTED', actor, at });
         store.audit.append({
-          actor: 'user',
+          actor,
           action: 'APPROVAL_GRANTED',
           subject: id,
           detail: { kind: 'COMMAND', repositoryId: known.id, subject },
@@ -165,7 +143,7 @@ export async function startJob(deps: StartDeps, request: StartRequest): Promise<
   const { config, proposals, notices } = effective;
 
   if (!config.checks.some((check) => check.required) && known.noChecksAcceptedAt === null) {
-    if (!(await request.accept({ kind: 'NO_CHECKS' }, rootPath))) {
+    if (!isAccepted({ kind: 'NO_CHECKS', key: 'no-checks', repositoryPath: rootPath })) {
       const proposed = proposals
         .filter(({ kind }) => kind === 'check')
         .map(
@@ -192,9 +170,9 @@ export async function startJob(deps: StartDeps, request: StartRequest): Promise<
     sourceRef: source.ref,
     baseRef: base.ref,
     uncommittedFiles,
-    secretFiles,
-    proposals,
-    ignoredSettings: notices,
+    secretFiles: [...secretFiles],
+    proposals: proposals.map(({ kind, name, argv }) => ({ kind, name, argv: [...argv] })),
+    ignoredSettings: notices.map(({ path }) => path),
     repositoryConfigPath,
   };
 }

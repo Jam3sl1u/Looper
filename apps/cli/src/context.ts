@@ -1,7 +1,7 @@
-import type { RuntimeOptions } from '@reviewloop/runtime';
+import type { Environment } from './daemon-process.js';
 
 export interface CommandContext {
-  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly env: Environment;
   readonly home: string;
   /** Where relative paths start. */
   readonly cwd: string;
@@ -10,8 +10,8 @@ export interface CommandContext {
   readonly stderr: (text: string) => void;
   /** Asks a person. Missing if there is none, as in a script. */
   readonly ask?: (question: string) => Promise<string>;
-  /** Stand-ins for the real providers. Only tests set it. */
-  readonly providers?: RuntimeOptions['providers'];
-  readonly notify?: RuntimeOptions['notify'];
-  readonly wrap?: RuntimeOptions['wrap'];
+  /** Starts the daemon. Returns before it is ready. */
+  readonly launch: () => Promise<void>;
+  /** Runs a program of the system, such as `systemctl`. Fails if the program does. */
+  readonly system: (command: string, args: readonly string[]) => Promise<void>;
 }

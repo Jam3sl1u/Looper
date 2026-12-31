@@ -8,6 +8,7 @@ import type {
   JobState,
 } from '@reviewloop/contracts';
 import type {
+  ApplyOperationRecord,
   ApprovalRecord,
   AttemptRecord,
   CheckpointRecord,
@@ -77,7 +78,8 @@ export interface EventRepository {
   /** Events after a position, oldest first, of one job or of all. */
   listAfter(query: { seq: number; jobId?: string; limit: number }): EventEnvelope[];
   /** Position of the newest event of a job, or 0. */
-  lastSeq(jobId: string): number;
+  /** Of one job, or of all. */
+  lastSeq(jobId?: string): number;
 }
 
 export interface IterationRepository {
@@ -294,6 +296,14 @@ export interface ApprovalRepository {
   isGrantedForRepository(repositoryId: string, kind: ApprovalKind, subjectHash: string): boolean;
 }
 
+export interface ApplyOperationRepository {
+  insert(operation: Omit<ApplyOperationRecord, 'status' | 'finishedAt'>): void;
+  finish(id: string, status: 'SUCCEEDED' | 'CONFLICT' | 'FAILED', at: number): void;
+  /** Those that a crash interrupted, if nothing runs. */
+  listStarted(): ApplyOperationRecord[];
+  listByJob(jobId: string): ApplyOperationRecord[];
+}
+
 /** One decision of the user. Kept forever. */
 export interface AuditEntry {
   readonly actor: string;
@@ -361,4 +371,5 @@ export interface Store {
   readonly validations: ValidationRepository;
   readonly approvals: ApprovalRepository;
   readonly audit: AuditRepository;
+  readonly applyOperations: ApplyOperationRepository;
 }

@@ -1,5 +1,5 @@
 import { WorkspaceError } from '@reviewloop/core/ports';
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { GitPlace } from './exec.js';
 
@@ -27,6 +27,10 @@ export function saveRecord(path: string, record: WorktreeRecord): void {
   writeFileSync(temporary, JSON.stringify(record), { mode: 0o600 });
   renameSync(temporary, recordPath(path));
 }
+
+export const removeRecord = (path: string): void => {
+  rmSync(recordPath(path), { force: true });
+};
 
 export function loadRecord(path: string): WorktreeRecord | null {
   let text: string;

@@ -1,0 +1,18 @@
+{
+  "name": "@reviewloop/daemon",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@reviewloop/contracts": "workspace:*",
+    "@reviewloop/runtime": "workspace:*",
+    "fastify": "5.12.10",
+    "zod": "4.6.7"
+  }
+}

@@ -31,8 +31,8 @@ const MAY_IMPORT = {
   ],
   'packages/api-client': ['packages/contracts'],
   'apps/daemon': ['packages/runtime', 'packages/contracts'],
-  // runtime only until Phase 6, when the daemon hosts the engine.
-  'apps/cli': [...CLIENT, 'packages/runtime'],
+  // It also starts the daemon and runs `doctor`, which must work without one.
+  'apps/cli': [...CLIENT, 'packages/runtime', 'apps/daemon'],
   'apps/vscode-extension': CLIENT,
   'apps/dashboard': CLIENT,
 };

@@ -1,8 +1,12 @@
+import { connectLocally } from '@reviewloop/api-client/node';
+import type { JobDetails } from '@reviewloop/contracts';
 import { createFakeProvider } from '@reviewloop/provider-fake';
-import type { JobReport } from '@reviewloop/runtime';
+import { type Daemon, startDaemon } from '@reviewloop/daemon';
+import type { RuntimeOptions } from '@reviewloop/runtime';
 import { createSandboxRunner } from '@reviewloop/security';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { onTestFinished } from 'vitest';
 import { runCli } from '../../apps/cli/src/cli.js';
 import type { CommandContext } from '../../apps/cli/src/context.js';
 import { type Behavior, goodAgents } from './engine/agents.js';
@@ -25,12 +29,17 @@ export function makeSlice({
   settings = CHECK,
   agents,
   env = {},
+  paths = false,
+  wrap,
 }: {
   readonly base?: Readonly<Record<string, string>>;
   readonly files?: Readonly<Record<string, string>>;
   readonly settings?: string;
   readonly agents?: Behavior;
   readonly env?: Readonly<Record<string, string>>;
+  /** Tells the checks where the home directory and the repository are, as USER_HOME and REPO. */
+  readonly paths?: boolean;
+  readonly wrap?: RuntimeOptions['wrap'];
 } = {}) {
   const repo = makeTmpRepo();
   repo.commit('base', { ...base });
@@ -43,20 +52,47 @@ export function makeSlice({
   const notifications: string[] = [];
   const provider = createFakeProvider({ script: goodAgents(agents) });
 
+  const environment = {
+    PATH: process.env['PATH'],
+    HOME: home,
+    REVIEWLOOP_NO_PROVIDERS: '1',
+    ...env,
+    ...(paths && { USER_HOME: home, REPO: repo.path }),
+  };
+  const daemons: Daemon[] = [];
+  async function launch(): Promise<void> {
+    daemons.push(
+      await startDaemon({
+        env: environment,
+        home,
+        providers: { codex: provider, claude: provider },
+        ...(wrap && { wrap }),
+        notify: ({ text }) => {
+          notifications.push(text);
+          return Promise.resolve();
+        },
+      }),
+    );
+  }
+  async function stop(): Promise<void> {
+    for (const daemon of daemons.splice(0)) {
+      daemon.stop();
+      await daemon.ended;
+    }
+  }
+  onTestFinished(stop);
+
   async function run(args: readonly string[], change: Partial<CommandContext> = {}) {
     const out = { stdout: '', stderr: '' };
     const code = await runCli(args, {
-      env: { PATH: process.env['PATH'], HOME: home, REVIEWLOOP_NO_PROVIDERS: '1', ...env },
+      env: environment,
       home,
       cwd: repo.path,
       signal: new AbortController().signal,
       stdout: (text) => (out.stdout += text),
       stderr: (text) => (out.stderr += text),
-      providers: { codex: provider, claude: provider },
-      notify: ({ text }) => {
-        notifications.push(text);
-        return Promise.resolve();
-      },
+      launch,
+      system: () => Promise.reject(new Error('not in a test')),
       ...change,
     });
     return { code, ...out };
@@ -69,11 +105,14 @@ export function makeSlice({
     /** What would have appeared on the desktop. */
     notifications,
     run,
+    launch,
+    stop,
+    client: connectLocally({ client: 'cli', env: environment, home }),
     /** Starts a job with everything accepted, and returns its report. */
     async start(...args: string[]) {
       const result = await run(['start', '--accept-data-notice', '--json', ...args]);
       if (result.stdout === '') throw new Error(result.stderr);
-      return { ...result, job: JSON.parse(result.stdout) as JobReport };
+      return { ...result, job: JSON.parse(result.stdout) as JobDetails };
     },
     roles: () => provider.calls.map((call) => call.role),
     /** Text of a file on a branch. */
