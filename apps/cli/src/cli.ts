@@ -1,6 +1,7 @@
 import { ApiFailure, DaemonUnreachable } from '@reviewloop/api-client';
 import { RuntimeError } from '@reviewloop/runtime';
 import { named, parse, parseCount, UsageError } from './args.js';
+import { dashboard } from './commands/dashboard.js';
 import * as daemon from './commands/daemon.js';
 import { doctor } from './commands/doctor.js';
 import * as jobs from './commands/jobs.js';
@@ -54,6 +55,8 @@ const USAGE = `Usage: reviewloop <command>
   jobs accept <job>           Close a ready job without applying it
   jobs discard <job> [--yes]  Remove the files and the branch of an ended job
       All but diff and patch take --json.
+
+  dashboard [--no-open]       All reviews in the browser. --no-open only prints the address
 
   cleanup [--days <n>]        Remove the files of reviews that ended 14 days ago or before
 
@@ -217,6 +220,11 @@ function run(command: string | undefined, args: string[], context: CommandContex
     const { values, positionals } = parse(args, { days: { type: 'string' } });
     named('cleanup', positionals, []);
     return jobs.cleanup(context, parseCount('--days', values.days) ?? 14);
+  }
+  if (command === 'dashboard') {
+    const { values, positionals } = parse(args, { 'no-open': { type: 'boolean' } });
+    named('dashboard', positionals, []);
+    return dashboard(context, values['no-open'] !== true);
   }
   if (command === 'daemon') return runDaemon(args, context);
   if (command === 'jobs') return runJobs(args, context);

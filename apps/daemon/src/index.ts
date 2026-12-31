@@ -2,14 +2,17 @@ import type { Connection } from '@reviewloop/contracts';
 import { openRuntime, type RuntimeOptions } from '@reviewloop/runtime';
 import fastify from 'fastify';
 import { randomBytes } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { refuse } from './auth.js';
+import { addDashboard, DASHBOARD_PUBLIC } from './dashboard.js';
+import { createDashboardAuth } from './dashboard-auth.js';
 import { removeConnection, writeConnection } from './connection-file.js';
 import { HttpError, toApiError } from './errors.js';
 import { addRoutes } from './routes.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const HEALTH = '/api/v1/health';
+const PUBLIC: ReadonlySet<string> = new Set(['/api/v1/health', ...DASHBOARD_PUBLIC]);
 
 export interface Daemon {
   readonly connection: Connection;
@@ -28,12 +31,20 @@ export async function startDaemon(options: RuntimeOptions): Promise<Daemon> {
   };
   const token = randomBytes(32).toString('hex');
   let port = 0;
+  const dashboard = createDashboardAuth();
+  // Cookies are the same for all ports, so a daemon of another user would replace ours.
+  const cookieName = (): string => `reviewloop-${port}`;
+  const isDashboard = (headers: IncomingHttpHeaders): boolean =>
+    dashboard.isSignedIn(headers, cookieName());
 
   const app = fastify({ bodyLimit: MAX_BODY_BYTES, forceCloseConnections: true });
-  app.addHook('onRequest', (request, _, done) => {
-    const refusal = refuse(request.headers, { port, token }, request.url === HEALTH);
+  app.addHook('onRequest', (request, reply, done) => {
+    // Text of others must never become a page.
+    reply.header('X-Content-Type-Options', 'nosniff');
+    const own = { port, token, isDashboard };
+    const refusal = refuse(request.headers, own, PUBLIC.has(request.url));
     if (refusal === null) done();
-    else if (refusal === 'UNAUTHENTICATED') done(new HttpError(401, refusal, 'the token is wrong'));
+    else if (refusal === 'UNAUTHENTICATED') done(new HttpError(401, refusal, 'sign in first'));
     else done(new HttpError(403, refusal, 'this request does not come from a client'));
   });
   app.setNotFoundHandler(() => {
@@ -51,6 +62,8 @@ export async function startDaemon(options: RuntimeOptions): Promise<Daemon> {
     },
     { prefix: '/api/v1' },
   );
+
+  addDashboard(app, dashboard, cookieName);
 
   try {
     await app.listen({ host: '127.0.0.1', port: 0 });

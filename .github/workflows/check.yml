@@ -44,6 +44,8 @@ jobs:
       - name: Install the pinned pnpm
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
       - run: pnpm install --frozen-lockfile
+      - name: Install the browser for the tests of the dashboard
+        run: pnpm exec playwright-core install --with-deps --only-shell chromium
       - run: pnpm check
       - name: Real provider programs, local server, dummy key
         # Shows its own result even if something above failed.

@@ -1,5 +1,5 @@
-import { type Client, DaemonUnreachable } from '@reviewloop/api-client';
 import type { JobSummary } from '@reviewloop/contracts';
+import type { Client } from './client.js';
 
 const RETRY_MS = 3000;
 const MAX_JOBS = 100;
@@ -20,10 +20,14 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
     });
   });
 
-/** The jobs of the daemon in memory. `onChange` gets a job that changed, or nothing for all. */
+/**
+ * The jobs of the daemon in memory. `onChange` gets a job that changed, or nothing for all. After an error it
+ * starts again by itself.
+ */
 export function createJobs(
   client: Client,
   onChange: (job?: JobSummary, before?: JobSummary) => void,
+  onError?: (error: unknown) => void,
 ): Jobs {
   let known: Map<string, JobSummary> | null = null;
   const isAborted = (signal: AbortSignal): boolean => signal.aborted;
@@ -63,7 +67,7 @@ export function createJobs(
           await follow(signal);
         } catch (error) {
           if (isAborted(signal)) return;
-          if (!(error instanceof DaemonUnreachable)) console.error('ReviewLoop:', error);
+          onError?.(error);
           if (known !== null) {
             known = null;
             onChange();

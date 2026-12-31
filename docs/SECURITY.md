@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The extension and the plugin show text of others only as text. The dashboard is still design. Phase 10 repeats this review against the finished code.
+Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The clients show text of others only as text. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 
@@ -49,7 +49,7 @@ flowchart LR
 | S5 | Tampering with shared Git data or hooks | Git directory read-only in sandboxes; hooks disabled in our calls; ref comparison | `git/metadata-integrity.test.ts` |
 | S6 | Secrets reach a provider | See data exposure and residual risk 1 | `security/redaction.test.ts` |
 | S7 | Unexpected charges | [ADR 0005](decisions/0005-auth-and-billing-guard.md): scrubbed environment, check before each run, stop on overage or model change | `providers/billing-guard.test.ts` |
-| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `daemon/auth.test.ts`, `api/daemon.test.ts` |
+| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `daemon/auth.test.ts`, `daemon/dashboard-auth.test.ts`, `api/daemon.test.ts` |
 | S9 | Path traversal through the API or reports | Canonical paths, root ownership check, repository-relative paths only | `security/path-policy.test.ts` |
 | S10 | Option or command injection through refs or file names | Argument arrays, `--end-of-options`, resolve to hashes first | `git/ref-injection.test.ts` |
 | S11 | Repository config weakens policy | Read from the base commit; tighten or propose only | `config/trust.test.ts` |

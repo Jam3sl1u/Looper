@@ -7,7 +7,7 @@
 - Fastify on `127.0.0.1` with a random port. `daemon.json` (`0600`) holds the port, pid and a random 256-bit token.
 - Every route except a minimal health check needs `Authorization: Bearer`. Requests with an unknown `Host` are rejected. Requests with an `Origin` are rejected unless it is the dashboard's own.
 - Events use SSE, read with `fetch` rather than `EventSource`, so the token stays in a header.
-- The dashboard exchanges a single-use code, passed in the URL fragment and valid for 60 seconds, for an `HttpOnly`, `SameSite=Strict` cookie plus a CSRF token.
+- The dashboard exchanges a single-use code, passed in the URL fragment and valid for 60 seconds, for an `HttpOnly`, `SameSite=Strict` cookie plus a CSRF token. Every request of the page needs both, also those that only read, because cookies are shared by all ports of a machine.
 
 ## Reasons
 

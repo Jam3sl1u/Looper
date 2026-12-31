@@ -1,12 +1,19 @@
 import {
-  type ChangedFiles,
-  type CheckOutcome,
-  type FindingStatus,
-  type JobApproval,
-  type JobDetails,
-  type JobState,
-  type JobSummary,
-  WORK_STATES,
+  isWorking,
+  approvalName,
+  approvalText,
+  nameOf,
+  NEEDS_USER,
+  shortRef,
+  titleOf,
+} from '@reviewloop/api-client';
+import type {
+  ChangedFiles,
+  CheckOutcome,
+  FindingStatus,
+  JobDetails,
+  JobState,
+  JobSummary,
 } from '@reviewloop/contracts';
 
 /** What a click on an entry opens. */
@@ -30,21 +37,6 @@ export interface Entry {
   readonly children?: readonly Entry[];
 }
 
-const WORKING: ReadonlySet<string> = new Set(['QUEUED', ...WORK_STATES]);
-export const isWorking = (state: JobState): boolean => WORKING.has(state);
-
-const NAMES: Partial<Record<JobState, string>> = {
-  AWAITING_HUMAN_INPUT: 'has a question for you',
-  AWAITING_APPROVAL: 'needs your approval',
-  BLOCKED: 'needs your help',
-  READY_TO_MERGE: 'ready',
-  STALE: 'out of date, because a branch moved',
-  FAILED: 'failed',
-};
-/** `INITIAL_REVIEW` becomes `initial review`. */
-export const nameOf = (state: JobState): string =>
-  NAMES[state] ?? state.toLowerCase().replaceAll('_', ' ');
-
 const ICONS: Partial<Record<JobState, string>> = {
   AWAITING_HUMAN_INPUT: 'question',
   AWAITING_APPROVAL: 'shield',
@@ -57,10 +49,6 @@ const ICONS: Partial<Record<JobState, string>> = {
   RATE_LIMITED: 'watch',
   CANCELLED: 'circle-slash',
 };
-
-const shortRef = (ref: string): string => ref.replace(/^refs\/(heads|remotes|tags)\//, '');
-export const titleOf = (job: JobSummary): string =>
-  `${shortRef(job.sourceRef)} (${job.repositoryPath.split('/').at(-1) ?? ''})`;
 
 function menuOf({ state, finishedAt }: JobSummary): string {
   if (finishedAt !== null) return 'job.ended';
@@ -88,20 +76,6 @@ export function jobEntry(job: JobSummary): Entry {
     menu: menuOf(job),
   };
 }
-
-const APPROVALS: Readonly<Record<JobApproval['kind'], string>> = {
-  COMMAND: 'Run a new command',
-  SCOPE: 'Change more files than planned',
-  WAIVER: 'Accept that a required check fails',
-  NETWORK: 'Let a command use the network',
-  WEAKER_SANDBOX: 'Run with a weaker sandbox',
-  PAID_OVERAGE: 'Pay beyond your plan',
-};
-export const approvalName = ({ kind }: JobApproval): string => APPROVALS[kind];
-export const approvalText = ({ subject }: JobApproval): string =>
-  Object.entries(subject)
-    .map(([name, value]) => `${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
-    .join('\n');
 
 const CLOSED: ReadonlySet<FindingStatus> = new Set(['VERIFIED', 'REJECTED']);
 const FAILED: ReadonlySet<CheckOutcome> = new Set(['FAILED', 'TIMED_OUT', 'ERROR']);
@@ -209,21 +183,6 @@ export function findingText(job: JobDetails, id: string): string | null {
     '',
   ].join('\n');
 }
-
-const NEEDS_USER: ReadonlySet<JobState> = new Set([
-  'AWAITING_HUMAN_INPUT',
-  'AWAITING_APPROVAL',
-  'BLOCKED',
-  'READY_TO_MERGE',
-  'STALE',
-  'FAILED',
-]);
-
-/** Text of a notification, if the user should know that the job got into this state. */
-export const newsOf = (before: JobSummary | undefined, job: JobSummary): string | null =>
-  before !== undefined && before.state !== job.state && NEEDS_USER.has(job.state)
-    ? `The review of ${titleOf(job)} ${['READY_TO_MERGE', 'STALE'].includes(job.state) ? 'is ' : ''}${nameOf(job.state)}.`
-    : null;
 
 export function statusOf(jobs: readonly JobSummary[] | null): { text: string; tooltip: string } {
   if (jobs === null) {

@@ -1,12 +1,20 @@
-import type { Client } from '@reviewloop/api-client';
-import type { JobDetails, JobSummary, RemedyOption, ResumeRequest } from '@reviewloop/contracts';
+import {
+  approvalName,
+  approvalText,
+  type Client,
+  isWorking,
+  type Jobs,
+  nameOf,
+  remedyName,
+  titleOf,
+  unitOf,
+} from '@reviewloop/api-client';
+import type { JobDetails, JobSummary, ResumeRequest } from '@reviewloop/contracts';
 import * as vscode from 'vscode';
 import { documentUri } from './documents.js';
-import type { Jobs } from './jobs.js';
 import { pickFolder, requestStart } from './start.js';
-import { approvalName, approvalText, type Entry, isWorking, nameOf, titleOf } from './view.js';
+import type { Entry } from './view.js';
 
-const MINUTE = 60_000;
 const { window } = vscode;
 
 const confirm = async (title: string, detail: string, yes: string): Promise<boolean> =>
@@ -79,27 +87,17 @@ async function decideApproval(client: Client, job: JobDetails, id: string): Prom
   });
 }
 
-function remedyLabel({ kind, needsGuidance, limit }: RemedyOption): string {
-  if (limit) {
-    const isTime = limit.name === 'jobActiveTime';
-    return `Allow more than ${isTime ? `${limit.value / MINUTE} minutes` : limit.value}…`;
-  }
-  if (kind === 'ALLOW_OVERAGE') return 'Pay beyond your plan';
-  if (kind === 'DISCARD_PARTIAL_WORK') return 'Give up what is in the worktree (a copy is kept)';
-  return needsGuidance ? 'Try again with advice…' : 'The problem is solved, try again';
-}
-
 /** How to go on. Null if the user does not want to. */
 async function askRemedy(job: JobDetails): Promise<ResumeRequest | null> {
   if (job.state !== 'BLOCKED') return {};
   const picked = await window.showQuickPick(
-    job.remedies.map((option) => ({ label: remedyLabel(option), option })),
+    job.remedies.map((option) => ({ label: remedyName(option), option })),
     { title: job.reasonDetail ?? nameOf(job.state) },
   );
   if (!picked) return null;
   const { kind, limit, needsGuidance } = picked.option;
   if (limit) {
-    const unit = limit.name === 'jobActiveTime' ? MINUTE : 1;
+    const unit = unitOf(limit);
     const text = await window.showInputBox({
       title: unit === 1 ? 'New limit' : 'New limit in minutes',
       validateInput: (value) =>

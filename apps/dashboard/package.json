@@ -1,0 +1,17 @@
+{
+  "name": "@reviewloop/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild app=src/main.tsx app=src/app.css index=src/index.html --loader:.html=copy --bundle --minify --format=esm --target=es2022 --outdir=out"
+  },
+  "dependencies": {
+    "@reviewloop/api-client": "workspace:*",
+    "@reviewloop/contracts": "workspace:*",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

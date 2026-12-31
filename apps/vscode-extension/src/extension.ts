@@ -1,12 +1,13 @@
+import { createJobs, DaemonUnreachable, newsOf } from '@reviewloop/api-client';
 import { connectLocally } from '@reviewloop/api-client/node';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { createCommands } from './commands.js';
 import { createDocuments, SCHEME } from './documents.js';
-import { createJobs } from './jobs.js';
+
 import { createTree } from './tree.js';
-import { newsOf, statusOf } from './view.js';
+import { statusOf } from './view.js';
 
 const START_MS = 30_000;
 
@@ -33,17 +34,23 @@ export function activate(context: vscode.ExtensionContext): void {
   status.command = 'reviewloop.jobs.focus';
   status.show();
 
-  const jobs = createJobs(client, (job, before) => {
-    const all = jobs.all();
-    refresh();
-    Object.assign(status, statusOf(all));
-    void vscode.commands.executeCommand('setContext', 'reviewloop.online', all !== null);
-    const news = job ? newsOf(before, job) : null;
-    if (news === null) return;
-    void vscode.window.showInformationMessage(news, 'Show').then((answer) => {
-      if (answer) void vscode.commands.executeCommand('reviewloop.jobs.focus');
-    });
-  });
+  const jobs = createJobs(
+    client,
+    (job, before) => {
+      const all = jobs.all();
+      refresh();
+      Object.assign(status, statusOf(all));
+      void vscode.commands.executeCommand('setContext', 'reviewloop.online', all !== null);
+      const news = job ? newsOf(before, job) : null;
+      if (news === null) return;
+      void vscode.window.showInformationMessage(news, 'Show').then((answer) => {
+        if (answer) void vscode.commands.executeCommand('reviewloop.jobs.focus');
+      });
+    },
+    (error) => {
+      if (!(error instanceof DaemonUnreachable)) console.error('ReviewLoop:', error);
+    },
+  );
   const { tree, refresh } = createTree(client, jobs);
   Object.assign(status, statusOf(null));
 

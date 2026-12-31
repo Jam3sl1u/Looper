@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { refuse } from '../src/auth.js';
+import { type Own, refuse } from '../src/auth.js';
 
-const own = { port: 4000, token: 'a'.repeat(64) };
+const own: Own = {
+  port: 4000,
+  token: 'a'.repeat(64),
+  isDashboard: (headers) => headers.cookie === 'session',
+};
 const good = { host: '127.0.0.1:4000', authorization: `Bearer ${own.token}` };
 
 describe('a request', () => {
@@ -30,10 +34,22 @@ describe('a request', () => {
     },
   );
 
-  it.each(['https://evil.example', 'null', 'http://127.0.0.1:4000'])(
-    'of a page from %s is refused, even with the token',
+  it.each(['https://evil.example', 'null', 'http://127.0.0.1:4001', 'http://localhost:4000'])(
+    'of a page from %s is refused, even with the token or a session',
     (origin) => {
-      expect(refuse({ ...good, origin }, own, false)).toBe('FORBIDDEN_ORIGIN');
+      const headers = { ...good, cookie: 'session', origin };
+      expect(refuse(headers, own, false)).toBe('FORBIDDEN_ORIGIN');
+      expect(refuse(headers, own, true)).toBe('FORBIDDEN_ORIGIN');
     },
   );
+
+  it('of our own page needs a session. The token does not help', () => {
+    const page = { host: good.host, origin: `http://${good.host}` };
+    expect(refuse({ ...page, cookie: 'session' }, own, false)).toBeNull();
+    // A browser does not say where a request to read comes from.
+    expect(refuse({ host: good.host, cookie: 'session' }, own, false)).toBeNull();
+    expect(refuse(page, own, false)).toBe('UNAUTHENTICATED');
+    const { authorization } = good;
+    expect(refuse({ ...page, authorization }, own, false)).toBe('UNAUTHENTICATED');
+  });
 });
