@@ -215,6 +215,16 @@ export function createGitWorkspace(options: {
         await git.run(place, ['clean', '-ffdq']);
       }),
 
+    reset: (path, commit) =>
+      use(path, async ({ place, record }) => {
+        const branch = `refs/heads/${record.branch}`;
+        // First the branch: a crash in between leaves files that differ, and those are discarded.
+        await git.run(place, ['update-ref', branch, commit]);
+        await git.run(place, ['symbolic-ref', 'HEAD', branch]);
+        await git.run(place, ['read-tree', '--reset', '-u', 'HEAD']);
+        await git.run(place, ['clean', '-ffdq']);
+      }),
+
     locationMap: (path, from, to) =>
       use(path, async ({ place }) => createPlaceMap(git, place, from, to)),
   };

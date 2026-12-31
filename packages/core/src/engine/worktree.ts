@@ -1,3 +1,4 @@
+import { Remedy } from '@reviewloop/contracts';
 import type { CheckpointRecord, JobRecord, Snapshot } from '../ports/index.js';
 import { type RunContext, StageStop } from './types.js';
 
@@ -21,15 +22,18 @@ export const lastCheckpoint = (
 export const expectedCommit = (context: Pick<RunContext, 'store'>, job: JobRecord): string =>
   lastCheckpoint(context, job)?.commitSha ?? pinsOf(job).sourceCommit;
 
-/** Removes changes that no checkpoint covers. They are saved first, and an event says where. */
+/**
+ * Removes changes that no checkpoint covers, or everything after a commit. They are saved first, and
+ * an event says where.
+ */
 export async function saveAndDiscard(
   { store, workspace, clock }: Git,
   job: JobRecord,
   why: string,
+  after?: string,
 ): Promise<void> {
   const path = worktreeOf(job);
-  const { head } = await workspace.snapshot(path);
-  const content = await workspace.diff(path, head, null);
+  const content = await workspace.diff(path, after ?? (await workspace.snapshot(path)).head, null);
   store.tx(() => {
     const at = clock.now();
     const sha256 = store.artifacts.put({
@@ -47,7 +51,16 @@ export async function saveAndDiscard(
       at,
     });
   });
-  await workspace.discardChanges(path);
+  await (after === undefined ? workspace.discardChanges(path) : workspace.reset(path, after));
+}
+
+/** Whether the user just decided to give up whatever is in the worktree and not recorded. */
+function mayDiscard({ store }: Pick<Git, 'store'>, job: JobRecord): boolean {
+  const last = store.events
+    .listAfter({ seq: 0, jobId: job.id, limit: 100_000 })
+    .findLast((event) => event.payload['transition'] !== undefined);
+  const facts = last?.payload['facts'] as { remedy?: unknown } | undefined;
+  return Remedy.safeParse(facts?.remedy).data?.kind === 'DISCARD_PARTIAL_WORK';
 }
 
 /**
@@ -57,6 +70,9 @@ export async function saveAndDiscard(
  */
 export async function cleanWorktree(context: Git, job: JobRecord): Promise<Snapshot> {
   const path = worktreeOf(job);
+  if (mayDiscard(context, job)) {
+    await saveAndDiscard(context, job, 'the user gave it up', expectedCommit(context, job));
+  }
   const snapshot = await context.workspace.snapshot(path);
   if (snapshot.head !== expectedCommit(context, job)) {
     throw new StageStop(

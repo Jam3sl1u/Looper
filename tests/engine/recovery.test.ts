@@ -128,6 +128,14 @@ describe('after a crash', () => {
       });
       expect(await h.workspace.snapshot(path)).toEqual(before);
       expect(h.roles()).toHaveLength(calls);
+
+      h.engine.resume(h.jobId, { kind: 'DISCARD_PARTIAL_WORK' });
+      await h.run();
+      expectReady(h);
+      const events = h.storage.events.listAfter({ seq: 0, jobId: h.jobId, limit: 999 });
+      const kept = events.find((e) => e.type === 'CHANGES_DISCARDED');
+      expect(kept?.payload).toMatchObject({ why: 'the user gave it up' });
+      expect(h.workspace.filesIn(path)).not.toHaveProperty('mine.ts');
     },
   );
 });
