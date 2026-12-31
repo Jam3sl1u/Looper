@@ -29,6 +29,7 @@ function stable(slice: Slice, value: unknown): string {
   };
   return `${JSON.stringify(value, null, 2)
     .replaceAll(slice.repo.path, '/home/me/app')
+    .replaceAll(slice.dataDir, '/home/me/.local/share/reviewloop')
     .replaceAll(slice.home, '/home/me')
     .replaceAll(slice.repo.path.split('/').at(-1) ?? '', 'app')
     .replace(/\b[0-9A-Z]{26}\b|(?<=_)[0-9A-Z]{26}\b/g, numbered('ID'))
