@@ -43,22 +43,24 @@ Phase 4 can proceed with the fake provider if the live checks in Phase 3 are wai
 
 ## Definition of done
 
+Checked points are proven with scripted agents. Open ones need [the live check](LIVE_CHECK.md).
+
 **M4** requires:
 
-- [ ] Install and start the engine from the documentation alone
+- [x] Install and start the engine from the documentation alone
 - [ ] Standard profile runs with the four requested models, or stops with a clear reason
-- [ ] Any local Git repository, source and base can be selected
-- [ ] The loop repeats within its limits, and every stop states why
-- [ ] Questions can be answered after a restart
-- [ ] Interrupted jobs recover without duplicate or lost changes
-- [ ] Findings, plans, checks, diffs and commits can be inspected
-- [ ] Results can be applied or exported without touching unrelated work
+- [x] Any local Git repository, source and base can be selected
+- [x] The loop repeats within its limits, and every stop states why
+- [x] Questions can be answered after a restart
+- [x] Interrupted jobs recover without duplicate or lost changes
+- [x] Findings, plans, checks, diffs and commits can be inspected
+- [x] Results can be applied or exported without touching unrelated work
 
 **M7** also requires:
 
-- [ ] Initial and follow-up reviews use separate, customizable, versioned prompts
-- [ ] Ready is impossible with stale content, new required failures, or open blocking findings or questions
-- [ ] Every control in SECURITY.md has a passing test, or is listed as not claimed
-- [ ] No unauthorized change to the workspace, remote, pull requests or billing
+- [x] Initial and follow-up reviews use separate, customizable, versioned prompts
+- [x] Ready is impossible with stale content, new required failures, or open blocking findings or questions
+- [x] Every control in SECURITY.md has a passing test, or is listed as not claimed
+- [x] No unauthorized change to the workspace, remote, pull requests or billing
 - [ ] Live and manual verification recorded honestly, with versions
-- [ ] Install and usage guide for each delivered client
+- [x] Install and usage guide for each delivered client

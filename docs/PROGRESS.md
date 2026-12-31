@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 9, dashboard. Built, in review. Phases 5 to 8 are in review as pull requests [6](https://github.com/Jam3sl1u/Looper/pull/6), [7](https://github.com/Jam3sl1u/Looper/pull/7), [8](https://github.com/Jam3sl1u/Looper/pull/8) and [9](https://github.com/Jam3sl1u/Looper/pull/9). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
+**Current phase:** 10, hardening and release. Built, in review. Phases 5 to 9 are in review as pull requests [6](https://github.com/Jam3sl1u/Looper/pull/6), [7](https://github.com/Jam3sl1u/Looper/pull/7), [8](https://github.com/Jam3sl1u/Looper/pull/8), [9](https://github.com/Jam3sl1u/Looper/pull/9) and [10](https://github.com/Jam3sl1u/Looper/pull/10).
 
 The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a branch and a pull request on top of the one before, so they are merged in order.
 
@@ -94,6 +94,7 @@ The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a bra
 | 2026-12-31 | 8.1 to 8.3 Plugin: client, tool window, dialogs, package. S15 | see the pull request |
 | 2026-12-31 | Phase 9 technical plan | see the pull request |
 | 2026-12-31 | 9.1 to 9.3 Dashboard: sign-in, shared parts, pages | see the pull request |
+| 2026-12-31 | 10.1, 10.2, 10.4 Security review, load tests, guides | see the pull request |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -236,6 +237,17 @@ Changes to the design are listed in [the plan](plans/PHASE_6.md#changes-to-the-d
 | Accessibility | axe finds nothing in the light and the dark theme |
 | Firefox, Safari, a screen reader | **Not tested** |
 
+## Phase 10 results
+
+| Check | Result |
+|---|---|
+| Threat model | All 14 rows have tests. Most file names in the table were from the design and did not exist; a test now keeps them correct |
+| 1,000 jobs in the history | A list of 100 and the start of the daemon take less than 5 seconds together, and a new job runs as before |
+| A change of 2,000 files and 10 MB | Reviewed, shown and applied |
+| 20 rounds, and 8 jobs at once in one repository | All end ready |
+| Install by the README, fresh clone, empty home directory, Linux | Works. The command `reviewloop` was missing from the guide |
+| Real accounts, a Mac, ReviewLoop on itself | **Open.** [LIVE_CHECK.md](LIVE_CHECK.md) |
+
 ## User decisions
 
 | Date | Decision |
@@ -256,9 +268,9 @@ Changes to the design are listed in [the plan](plans/PHASE_6.md#changes-to-the-d
 - R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
-- Built-in configuration is read from the checkout; a packed install needs its own path (Phase 10)
+- ReviewLoop is installed from a checkout. A package for npm would need its own paths for the built-in configuration and the dashboard
 
 ## Next
 
 1. The user reviews and merges the pull requests, in order.
-2. The user runs the manual smoke test, and then `reviewloop start` on a small repository.
+2. The user goes through [LIVE_CHECK.md](LIVE_CHECK.md).
