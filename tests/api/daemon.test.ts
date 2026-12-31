@@ -114,11 +114,36 @@ describe('an error', () => {
     ['/jobs', post('{"repoPath":"/","surprise":1}'), 400, 'MALFORMED_REQUEST'],
     ['/jobs', post('{"repoPath":"/nowhere"}'), 422, 'INVALID_REPOSITORY'],
     ['/jobs', post('repoPath=/', 'application/x-www-form-urlencoded'), 415, 'MALFORMED_REQUEST'],
-    ['/jobs', post(`"${'x'.repeat(1024 * 1024)}"`), 413, 'PAYLOAD_TOO_LARGE'],
   ])('of %s has the same shape as all others', async (path, init, status, code) => {
     const response = await (await setup()).send(path, init);
     expect(response.status).toBe(status);
     expect(ApiError.parse(await response.json())).toMatchObject({ code, retryable: false });
+  });
+
+  it('comes before a body that is too large was sent', async () => {
+    const { port, token } = (await setup()).daemon.connection;
+    // The daemon hangs up, so a client that is still sending may never see the answer.
+    const [status, body] = await new Promise<[number | undefined, string]>((resolve, reject) => {
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Content-Length': 100 * 1024 * 1024,
+      };
+      const request = httpRequest(
+        { host: '127.0.0.1', port, path: '/api/v1/jobs', method: 'POST', headers },
+        (response) => {
+          let text = '';
+          response.setEncoding('utf8').on('data', (part: string) => (text += part));
+          response.on('end', () => {
+            resolve([response.statusCode, text]);
+          });
+        },
+      );
+      request.on('error', reject);
+      request.flushHeaders();
+    });
+    expect(status).toBe(413);
+    expect(ApiError.parse(JSON.parse(body))).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
   });
 });
 
