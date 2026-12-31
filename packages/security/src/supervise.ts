@@ -34,6 +34,27 @@ export function processStartTime(pid: number): string | undefined {
   }
 }
 
+/**
+ * Waits for a process that an earlier engine started, and ends it if it does not end by itself. The
+ * launcher notices that its engine is gone and stops what it started.
+ */
+export async function endLeftover(
+  { pid, startedAt }: ProcessIdentity,
+  withinMs = 2 * KILL_AFTER_MS,
+): Promise<void> {
+  const deadline = Date.now() + withinMs;
+  while (processStartTime(pid) === startedAt) {
+    if (Date.now() > deadline) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        return; // It just ended.
+      }
+    }
+    await pause(50);
+  }
+}
+
 export interface LaunchOptions {
   /** The program and its first arguments. Those given to `path` follow. */
   readonly command: readonly string[];

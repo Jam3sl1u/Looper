@@ -3,9 +3,10 @@ import type { EngineDeps } from '@reviewloop/core';
 export class Crash extends Error {
   override readonly name = 'Crash';
 }
-/** Which call to end at: the n-th one that has an effect, counted from 1. */
+/** Which call to end at: the n-th one that has an effect, or that has this name, counted from 1. */
 export interface CrashPoint {
   readonly nth: number;
+  readonly name?: string;
   readonly when: 'before' | 'after';
 }
 
@@ -13,7 +14,7 @@ export interface CrashPoint {
  * Ends an engine at an exact point, as if its process was killed. Every write transaction and every
  * call to Git, a check or a provider is a point. After it, nothing the engine does has an effect.
  */
-export function createCrash(point?: CrashPoint) {
+export function createCrash(point?: CrashPoint, end: () => void = () => undefined) {
   const calls: string[] = [];
   let dead = false;
   let inTx = false;
@@ -22,13 +23,15 @@ export function createCrash(point?: CrashPoint) {
   };
   const die = (): never => {
     dead = true;
+    end();
     throw new Crash(`crash ${point?.when ?? ''} ${calls.at(-1) ?? ''}`);
   };
   /** Counts a call. Returns whether to crash after it. */
   const enter = (name: string): boolean => {
     assertAlive();
     calls.push(name);
-    if (calls.length !== point?.nth) return false;
+    const passed = calls.filter((call) => call === (point?.name ?? call)).length;
+    if (passed !== point?.nth || name !== (point.name ?? name)) return false;
     return point.when === 'before' ? die() : true;
   };
 

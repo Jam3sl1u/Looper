@@ -15,13 +15,7 @@ const BUG = { files: { 'src/app.ts': 'BUG leak' } };
 
 /** Runs until the n-th call with this name and dies there. */
 async function crashAt(h: Harness, name: string, when: 'before' | 'after', nth = 1): Promise<void> {
-  const probe = createHarness(BUG);
-  const counter = createCrash();
-  probe.restart(counter.wrap);
-  await probe.run();
-  const at = counter.calls.flatMap((call, i) => (call === name ? [i + 1] : []))[nth - 1];
-  if (at === undefined) throw new Error(`there is no call ${nth} of ${name}`);
-  h.restart(createCrash({ nth: at, when }).wrap);
+  h.restart(createCrash({ name, nth, when }).wrap);
   await expect(h.run()).rejects.toThrow('the engine is dead');
 }
 const start = (options: HarnessOptions = {}): Harness => createHarness({ ...BUG, ...options });
