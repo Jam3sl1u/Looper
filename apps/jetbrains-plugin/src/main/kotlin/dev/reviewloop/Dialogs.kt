@@ -3,11 +3,16 @@ package dev.reviewloop
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBRadioButton
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
+import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
+import java.awt.Component
+import java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS
+import java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS
 import java.awt.event.ActionEvent
 import javax.swing.Action
 import javax.swing.BoxLayout
@@ -62,18 +67,24 @@ class AskDialog(project: Project?, private val ask: Ask) : DialogWrapper(project
                 rows = minOf(16, ask.text.length / 70 + ask.text.count { it == '\n' } + 1)
                 columns = 70
                 isOpaque = false
+                font = JBFont.label()
                 caretPosition = 0
             }
         val inputs = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS) }
         buttons.forEach { inputs.add(it.second) }
         return JPanel(BorderLayout(0, JBUI.scale(12))).apply {
-            add(JBScrollPane(text), BorderLayout.CENTER)
+            add(JBScrollPane(text).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
             if (ask.field != null) {
                 field.lineWrap = true
-                field.emptyText.text = ask.field
-                field.accessibleContext.accessibleName = ask.field
+                field.font = JBFont.label()
+                // Tab goes to the next control, as in every dialog.
+                for (keys in listOf(FORWARD_TRAVERSAL_KEYS, BACKWARD_TRAVERSAL_KEYS)) {
+                    field.setFocusTraversalKeys(keys, null)
+                }
+                inputs.add(JBLabel(ask.field).apply { labelFor = field })
                 inputs.add(JBScrollPane(field))
             }
+            inputs.components.forEach { (it as JComponent).alignmentX = Component.LEFT_ALIGNMENT }
             if (inputs.componentCount > 0) add(inputs, BorderLayout.SOUTH)
         }
     }
