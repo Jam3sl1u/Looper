@@ -13,8 +13,8 @@ import {
 const ok = (schema: z.ZodType, value: unknown) => schema.safeParse(value).success;
 
 describe('StartJobRequest', () => {
-  it('needs only a repository and a base', () => {
-    expect(ok(StartJobRequest, { repoPath: '/home/me/app', base: 'main' })).toBe(true);
+  it('needs only a repository', () => {
+    expect(ok(StartJobRequest, { repoPath: '/home/me/app' })).toBe(true);
   });
   it.each(['.', 'app', '~/app', '', '/a\0b'])('rejects the path %j', (repoPath) => {
     expect(ok(StartJobRequest, { repoPath, base: 'main' })).toBe(false);

@@ -78,7 +78,8 @@ export interface EventRepository {
   /** Events after a position, oldest first, of one job or of all. */
   listAfter(query: { seq: number; jobId?: string; limit: number }): EventEnvelope[];
   /** Position of the newest event of a job, or 0. */
-  lastSeq(jobId: string): number;
+  /** Of one job, or of all. */
+  lastSeq(jobId?: string): number;
 }
 
 export interface IterationRepository {

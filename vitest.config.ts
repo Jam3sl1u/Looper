@@ -10,6 +10,14 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./packages/core/src/ports/index.ts', import.meta.url)),
       },
       {
+        find: '@reviewloop/api-client/node',
+        replacement: fileURLToPath(new URL('./packages/api-client/src/node.ts', import.meta.url)),
+      },
+      {
+        find: '@reviewloop/daemon',
+        replacement: fileURLToPath(new URL('./apps/daemon/src/index.ts', import.meta.url)),
+      },
+      {
         find: /^@reviewloop\/([^/]+)$/,
         replacement: fileURLToPath(new URL('./packages/$1/src/index.ts', import.meta.url)),
       },

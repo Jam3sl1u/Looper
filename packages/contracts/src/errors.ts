@@ -74,6 +74,14 @@ export const ApiErrorCode = z.enum([
   'INVALID_CONFIG',
   'CAPABILITY_MISSING',
   'TOO_MANY_REQUESTS',
+  'NOT_ACCEPTED',
+  'ALREADY_DECIDED',
+  'REASON_REQUIRED',
+  'REMEDY_UNSUPPORTED',
+  'INVALID_LIMIT',
+  'INVALID_ANSWER',
+  'INVALID_TARGET',
+  'AMBIGUOUS_STATE',
   'INTERNAL',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;

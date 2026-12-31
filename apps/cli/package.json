@@ -7,6 +7,9 @@
     "reviewloop": "./dist/main.js"
   },
   "dependencies": {
+    "@reviewloop/api-client": "workspace:*",
+    "@reviewloop/contracts": "workspace:*",
+    "@reviewloop/daemon": "workspace:*",
     "@reviewloop/runtime": "workspace:*"
   }
 }

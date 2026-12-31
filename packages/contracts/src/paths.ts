@@ -1,4 +1,8 @@
-import { isAbsolute, join } from 'node:path';
+import { z } from 'zod';
+
+// Without Node.js modules, because clients that run elsewhere use the contracts too.
+const isAbsolute = (path: string): boolean => path.startsWith('/');
+const join = (...parts: string[]): string => parts.join('/').replace(/\/{2,}/g, '/');
 
 export interface AppPaths {
   readonly configDir: string;
@@ -7,7 +11,7 @@ export interface AppPaths {
 }
 
 export function resolveAppPaths(system: {
-  platform: NodeJS.Platform;
+  platform: string;
   home: string;
   env: Readonly<Record<string, string | undefined>>;
 }): AppPaths {
@@ -32,3 +36,13 @@ export function resolveAppPaths(system: {
     logDir: join(xdg('XDG_STATE_HOME', '.local', 'state'), 'reviewloop', 'logs'),
   };
 }
+
+/** Tells clients of the same user how to reach the daemon. It lies in `dataDir`. */
+export const CONNECTION_FILE = 'daemon.json';
+export const Connection = z.strictObject({
+  version: z.literal(1),
+  port: z.int().min(1).max(65_535),
+  pid: z.int().positive(),
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type Connection = z.infer<typeof Connection>;
