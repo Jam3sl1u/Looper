@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
 import { makeTmpRepo } from '../../../tests/support/tmp-repo.js';
+import { startDaemon, type Daemon } from '@reviewloop/daemon';
 import { runCli } from '../src/cli.js';
 import type { CommandContext } from '../src/context.js';
 import { formatReport } from '../src/commands/doctor.js';
@@ -12,16 +13,24 @@ async function run(
 ) {
   const home = makeTmpDir();
   const out = { stdout: '', stderr: '' };
+  // Without the last one, this would start the real programs.
+  const env = { PATH: process.env['PATH'], HOME: home, REVIEWLOOP_NO_PROVIDERS: '1' };
+  let daemon: Daemon | undefined;
   const code = await runCli(args, {
-    // Without the last one, this would start the real programs.
-    env: { PATH: process.env['PATH'], HOME: home, REVIEWLOOP_NO_PROVIDERS: '1' },
+    env,
     home,
+    launch: async () => {
+      daemon = await startDaemon({ env, home });
+    },
+    system: () => Promise.reject(new Error('not in a test')),
     cwd: home,
     signal,
     stdout: (text) => (out.stdout += text),
     stderr: (text) => (out.stderr += text),
     ...change,
   });
+  daemon?.stop();
+  await daemon?.ended;
   return { code, ...out };
 }
 
@@ -39,6 +48,8 @@ describe('reviewloop', () => {
     [['jobs', 'resume'], 'jobs resume <job>'],
     [['jobs', 'resume', 'a', 'b'], 'jobs resume <job>'],
     [['jobs', 'resume', 'job_1'], 'there is no job job_1'],
+    [['jobs', 'patch', 'job_1'], '--output'],
+    [['daemon', 'dance'], 'Unknown command: daemon dance'],
   ])('refuses %j with code 2', async (args, message) => {
     const { code, stdout, stderr } = await run(args);
     expect(code).toBe(2);

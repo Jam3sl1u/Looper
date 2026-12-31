@@ -256,8 +256,12 @@ export function openRuntime(options: RuntimeOptions): Runtime {
     },
     pause: (jobId, by) => details(engine.pause(find(jobId).id, by).id),
     resume(jobId, remedy, by) {
-      const isBlocked = find(jobId).state === 'BLOCKED';
-      engine.resume(jobId, remedy ?? (isBlocked ? { kind: 'RETRY' } : undefined), by);
+      const { state } = find(jobId);
+      if (state === 'BLOCKED') engine.resume(jobId, remedy ?? { kind: 'RETRY' }, by);
+      // Everything else goes on by itself, or waits for something else than this.
+      else if (remedy || state === 'PAUSED' || state === 'RATE_LIMITED') {
+        engine.resume(jobId, remedy, by);
+      }
       return details(jobId);
     },
     cancel: (jobId, by) => details(engine.cancel(find(jobId).id, by).id),

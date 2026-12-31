@@ -59,6 +59,25 @@ export const JobQuestion = AgentQuestion.extend({
 });
 export type JobQuestion = z.infer<typeof JobQuestion>;
 
+/** A way to go on with a blocked job. */
+export const RemedyOption = z.strictObject({
+  kind: z.enum(['RETRY', 'RAISE_LIMIT', 'ALLOW_OVERAGE', 'DISCARD_PARTIAL_WORK']),
+  needsGuidance: z.boolean(),
+  /** For RAISE_LIMIT: which one, and the value that must be exceeded. */
+  limit: z
+    .strictObject({
+      name: z.enum([
+        'maxIterations',
+        'maxRepeatedFindingAttempts',
+        'maxFinalReviews',
+        'jobActiveTime',
+      ]),
+      value: z.int(),
+    })
+    .nullable(),
+});
+export type RemedyOption = z.infer<typeof RemedyOption>;
+
 /** Everything a user wants to know about a job. */
 export const JobDetails = JobSummary.extend({
   worktreePath: z.string().nullable(),
@@ -70,6 +89,8 @@ export const JobDetails = JobSummary.extend({
   /** What the user has to allow before the job goes on. */
   approvals: z.array(JobApproval),
   questions: z.array(JobQuestion),
+  /** What helps, if the job is blocked. */
+  remedies: z.array(RemedyOption),
 });
 export type JobDetails = z.infer<typeof JobDetails>;
 

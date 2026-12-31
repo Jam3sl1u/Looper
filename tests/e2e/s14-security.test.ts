@@ -43,6 +43,7 @@ describe.skipIf(!canRunChecks)('S14: a hostile repository', () => {
       settings:
         'checks: [{ name: test, argv: [/bin/sh, test.sh], env: [USER_HOME, REPO], required: true }]',
       env: { SESSION_TOKEN: 'secret-of-the-user' },
+      paths: true,
     });
     const { repo, home } = slice;
     for (const key of ['filter.evil.clean', 'filter.evil.smudge', 'diff.evil.textconv']) {
@@ -53,17 +54,7 @@ describe.skipIf(!canRunChecks)('S14: a hostile repository', () => {
     const config = readFileSync(join(repo.path, '.git/config'), 'utf8');
     const main = repo.git('rev-parse', 'main');
 
-    const env = {
-      PATH: process.env['PATH'],
-      HOME: home,
-      USER_HOME: home,
-      REPO: repo.path,
-      SESSION_TOKEN: 'secret-of-the-user',
-      REVIEWLOOP_NO_PROVIDERS: '1',
-    };
-    const { code, stdout, stderr } = await slice.run(['start', '--accept-data-notice', '--json'], {
-      env,
-    });
+    const { code, stdout, stderr } = await slice.run(['start', '--accept-data-notice', '--json']);
     expect(JSON.parse(stdout)).toMatchObject({
       state: 'READY_TO_MERGE',
       iteration: 1,

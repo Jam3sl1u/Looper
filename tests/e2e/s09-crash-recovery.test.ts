@@ -1,18 +1,17 @@
-import type { JobReport } from '@reviewloop/runtime';
+import type { JobDetails } from '@reviewloop/contracts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CrashPoint } from '../support/engine/crash.js';
 import { canRunChecks, makeSlice } from '../support/slice.js';
 
 const file = (name: string) =>
   fileURLToPath(new URL(`../support/process/${name}`, import.meta.url));
 
-/** Starts a review in a process that kills itself at this point. */
+/** Starts a review with a daemon that kills itself at this point. */
 async function killedAt(slice: ReturnType<typeof makeSlice>, point: CrashPoint | 'notification') {
-  const args = ['start', '--accept-data-notice'];
-  const options = JSON.stringify({ args, home: slice.home, cwd: slice.repo.path, point });
+  const options = JSON.stringify({ home: slice.home, point });
   const child = spawn(
     process.execPath,
     [
@@ -27,11 +26,15 @@ async function killedAt(slice: ReturnType<typeof makeSlice>, point: CrashPoint |
   );
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', (text: string) => (stderr += text));
-  const [, signal] = (await once(child, 'close')) as [number | null, string | null];
-  expect(signal, stderr).toBe('SIGKILL');
+  const closed = once(child, 'close') as Promise<[number | null, string | null]>;
+  // The command line waits for a daemon that somebody else starts, and says when it is gone.
+  const launch = () => Promise.resolve();
+  const started = await slice.run(['start', '--accept-data-notice'], { launch });
+  expect((await closed)[1], stderr).toBe('SIGKILL');
+  expect(started.code, started.stderr).toBe(point === 'notification' ? 0 : 3);
 }
 
-/** Crash points of section 6 of the technical design. C8 cannot happen, and C10 is part of apply. */
+/** Crash points of section 6 of the technical design. C8 cannot happen, and C10 is in s16-apply.test.ts. */
 const POINTS: [string, CrashPoint | 'notification'][] = [
   ['C1, after an attempt was stored', { name: 'provider.run', nth: 1, when: 'before' }],
   ['C2, after the worktree was made', { name: 'git.prepare', nth: 1, when: 'after' }],
@@ -51,14 +54,14 @@ describe.skipIf(!canRunChecks)('S09: an engine that is killed', () => {
 
     // Another process with the same data. It does not wait for anything to run out.
     const listed = JSON.parse((await slice.run(['jobs', 'list', '--json'])).stdout) as {
-      items: JobReport[];
+      items: JobDetails[];
     };
     const [job, ...others] = listed.items;
     expect(others).toEqual([]);
     if (point !== 'notification') expect(job?.state).not.toBe('READY_TO_MERGE');
     const { code, stdout } = await slice.run(['jobs', 'resume', job?.id ?? '', '--json']);
     expect(code, stdout).toBe(0);
-    const ended = JSON.parse(stdout) as JobReport;
+    const ended = JSON.parse(stdout) as JobDetails;
     expect(ended).toMatchObject({
       state: 'READY_TO_MERGE',
       iteration: 1,
@@ -70,6 +73,8 @@ describe.skipIf(!canRunChecks)('S09: an engine that is killed', () => {
     expect(slice.repo.git('rev-list', '--count', `feature..${ended.branch ?? ''}`)).toBe('1');
     expect(slice.repo.git('rev-parse', 'feature')).toBe(source);
     expect(slice.repo.git('status', '--porcelain')).toBe('');
-    expect(slice.notifications.filter((text) => text.includes('is ready'))).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(slice.notifications.filter((text) => text.includes('is ready'))).toHaveLength(1);
+    });
   });
 });

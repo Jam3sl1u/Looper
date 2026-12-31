@@ -174,11 +174,13 @@ export function createClient({ client, locate }: ClientOptions) {
 
     /**
      * Events after a position, without a gap. When the connection breaks, it connects again and
-     * goes on. Ends only when the signal is aborted, or with an error of the daemon.
+     * goes on. Ends only when the signal is aborted, or with an error of the daemon or of `onLost`,
+     * which is called each time.
      */
     async *follow(
       from: { readonly jobId?: string; readonly after?: number },
       signal: AbortSignal,
+      onLost?: () => Promise<unknown>,
     ): AsyncGenerator<StreamItem> {
       const path = from.jobId === undefined ? '/events' : job(from.jobId, '/events');
       let last = from.after === undefined ? undefined : String(from.after);
@@ -198,7 +200,9 @@ export function createClient({ client, locate }: ClientOptions) {
           if (error instanceof ApiFailure) throw error;
           // Else the connection broke, or the daemon starts again.
         }
+        if (signal.aborted) return;
         await pause(RECONNECT_MS, signal);
+        await onLost?.();
       }
     },
   };

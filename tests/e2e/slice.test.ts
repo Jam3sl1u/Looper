@@ -70,13 +70,38 @@ describe.skipIf(!canRunChecks)('reviewloop start', () => {
     expect(stdout).toMatch(/^Job job_\w{26}: READY_TO_MERGE\n/);
     expect(stdout).toContain('  F1  VERIFIED  MEDIUM  leak  src/app.ts\n');
     expect(stdout).toContain('  test: PASSED\n');
-    expect(stdout).toMatch(/git -C \S+ merge reviewloop\/job-/);
+    expect(stdout).toMatch(/reviewloop jobs apply job_/);
     expect(stderr).toContain('Not reviewed: 1 file(s)');
   });
 });
 
 describe.skipIf(!canRunChecks)('reviewloop jobs resume', () => {
-  it('goes on after Ctrl-C, and does not pay twice for what was done', async () => {
+  it('goes on after a pause, and does not pay twice for what was done', async () => {
+    const slice = makeSlice({
+      files: { 'src/app.ts': 'BUG leak\n' },
+      agents: {
+        planning: async ({ nth }) => {
+          if (nth > 1) return undefined;
+          const { items } = await slice.client.list();
+          await slice.client.pause(items[0]?.id ?? '');
+          return undefined;
+        },
+      },
+    });
+    const paused = await slice.start();
+    expect(paused).toMatchObject({ code: 4, job: { state: 'PAUSED' } });
+    const { id } = paused.job;
+    const { code, stdout } = await slice.run(['jobs', 'resume', id, '--json']);
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ id, state: 'READY_TO_MERGE', iteration: 1 });
+    expect(slice.roles().filter((role) => role === 'initialReview')).toHaveLength(1);
+    // A second time there is nothing to do.
+    const calls = slice.provider.calls.length;
+    expect((await slice.run(['jobs', 'resume', id])).code).toBe(0);
+    expect(slice.provider.calls).toHaveLength(calls);
+  });
+
+  it('is not needed after Ctrl-C, because the review runs in the background', async () => {
     const controller = new AbortController();
     const slice = makeSlice({
       files: { 'src/app.ts': 'BUG leak\n' },
@@ -87,19 +112,18 @@ describe.skipIf(!canRunChecks)('reviewloop jobs resume', () => {
         },
       },
     });
-    const stopped = await slice.run(['start', '--accept-data-notice'], {
-      signal: controller.signal,
-    });
-    expect(stopped.code).toBe(4);
-    expect(stopped.stderr).toContain('Stopped.');
-    const id = /reviewloop jobs resume (job_\w+)/.exec(stopped.stdout)?.[1] ?? '';
-    const { code, stdout } = await slice.run(['jobs', 'resume', id, '--json']);
+    const { signal } = controller;
+    const left = await slice.run(['start', '--accept-data-notice'], { signal });
+    expect(left.code).toBe(4);
+    expect(left.stderr).toContain('goes on in the background');
+    const id = /reviewloop jobs pause (job_\w+)/.exec(left.stderr)?.[1] ?? '';
+    const { code, stdout } = await slice.run(['jobs', 'follow', id, '--json']);
     expect(code).toBe(0);
-    expect(JSON.parse(stdout)).toMatchObject({ id, state: 'READY_TO_MERGE', iteration: 1 });
-    expect(slice.roles().filter((role) => role === 'initialReview')).toHaveLength(1);
-    // A second time there is nothing to do.
-    const calls = slice.provider.calls.length;
-    expect((await slice.run(['jobs', 'resume', id])).code).toBe(0);
-    expect(slice.provider.calls).toHaveLength(calls);
+    const lines = stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { state?: string });
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.at(-1)?.state).toBe('READY_TO_MERGE');
   });
 });

@@ -1,5 +1,11 @@
-import type { CheckOutcome, JobDetails, JobHistory, JobSummary } from '@reviewloop/contracts';
-import { isClosed, isCoarse, type JobRecord } from '@reviewloop/core';
+import type {
+  CheckOutcome,
+  JobDetails,
+  JobHistory,
+  JobSummary,
+  RemedyOption,
+} from '@reviewloop/contracts';
+import { isClosed, isCoarse, type JobRecord, REMEDIES } from '@reviewloop/core';
 import type { Store } from '@reviewloop/core/ports';
 
 const hasFailed = (outcome: CheckOutcome): boolean =>
@@ -45,6 +51,21 @@ export function summaryOf(store: Store, job: JobRecord, parts = partsOf(store, j
   };
 }
 
+function remediesOf({ state, reasonCode, limits }: JobRecord): RemedyOption[] {
+  if (state !== 'BLOCKED' || reasonCode === null) return [];
+  const rule = REMEDIES[reasonCode];
+  if ('raise' in rule) {
+    const limit = { name: rule.raise, value: limits[rule.raise] ?? 0 };
+    return [{ kind: 'RAISE_LIMIT', needsGuidance: false, limit }];
+  }
+  return rule.kinds.flatMap((kind) =>
+    // A job keeps its models. That takes a new one.
+    kind === 'CHANGE_MODEL'
+      ? []
+      : [{ kind, needsGuidance: kind === 'RETRY' && rule.needsGuidance === true, limit: null }],
+  );
+}
+
 /** Everything a user wants to know about a job, from what is stored. */
 export function detailsOf(store: Store, job: JobRecord): JobDetails {
   const parts = partsOf(store, job);
@@ -88,6 +109,7 @@ export function detailsOf(store: Store, job: JobRecord): JobDetails {
       status,
       answer: answer && { choiceId: answer.choiceId, text: answer.text },
     })),
+    remedies: remediesOf(job),
   };
 }
 

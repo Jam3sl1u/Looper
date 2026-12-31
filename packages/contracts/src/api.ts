@@ -110,8 +110,10 @@ export type ApprovalDecisionRequest = z.infer<typeof ApprovalDecisionRequest>;
 
 export const ApplyRequest = z.strictObject({
   mode: z.enum(['fast-forward', 'cherry-pick']),
+  /** A branch, by its full name. */
   targetRef: z.string().min(1),
-  expectedTargetCommit: GitObjectId,
+  /** Where the user saw it. Without it, where it is now. */
+  expectedTargetCommit: GitObjectId.optional(),
   confirm: z.literal(true),
 });
 export type ApplyRequest = z.infer<typeof ApplyRequest>;

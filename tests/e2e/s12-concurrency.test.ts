@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { canRunChecks, makeSlice } from '../support/slice.js';
 
 describe.skipIf(!canRunChecks)('S12: two at once', () => {
-  it('a second engine is refused while one works, and changes nothing', async () => {
+  it('a second daemon is refused while one works, and changes nothing', async () => {
     const slice = makeSlice({
       files: { 'src/app.ts': 'BUG leak\n' },
       agents: {
         planning: async () => {
-          const second = await slice.run(['jobs', 'list']);
-          expect(second).toMatchObject({ code: 5, stdout: '' });
+          await expect(slice.launch()).rejects.toMatchObject({ code: 'ALREADY_RUNNING' });
           return undefined;
         },
       },
     });
     expect((await slice.start()).job.state).toBe('READY_TO_MERGE');
+  });
+
+  it('two command lines that both start the daemon find the same one', async () => {
+    const slice = makeSlice();
+    const launch = () => slice.launch().catch(() => undefined);
+    const both = await Promise.all([1, 2].map(() => slice.run(['jobs', 'list'], { launch })));
+    expect(both.map(({ code }) => code)).toEqual([0, 0]);
   });
 
   it('two reviews of one repository do not touch each other', async () => {

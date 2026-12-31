@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
 import { makeTmpRepo } from '../../../tests/support/tmp-repo.js';
-import { type Notice, openRuntime, type StartRequest } from '../src/index.js';
+import type { Notice, StartJobRequest } from '@reviewloop/contracts';
+import { openRuntime, StartError } from '../src/index.js';
 
 const CHECK = 'checks: [{ name: test, argv: [test] }]\n';
 
@@ -30,27 +31,36 @@ function setup(config = CHECK, files: { base?: string; feature?: string } = {}) 
   };
   const runtime = open();
   const asked: Notice['kind'][] = [];
-  const start = (change: Partial<StartRequest> = {}) =>
-    runtime.start({
-      path: repo.path,
-      accept: (notice) => {
+  /** Decides whatever is asked, as a client does. */
+  const start = async (
+    change: Partial<StartJobRequest> = {},
+    decide: (notice: Notice) => boolean = () => true,
+  ) => {
+    const accept: string[] = [];
+    const decline: string[] = [];
+    for (;;) {
+      try {
+        return await runtime.start({ repoPath: repo.path, accept, decline, ...change });
+      } catch (error) {
+        const notice = error instanceof StartError ? error.notice : null;
+        if (!notice) throw error;
         asked.push(notice.kind);
-        return Promise.resolve(true);
-      },
-      ...change,
-    });
+        (decide(notice) ? accept : decline).push(notice.key);
+      }
+    }
+  };
   return { repo, home, configure, runtime, open, start, asked };
 }
 
 describe('a job starts', () => {
   it('after the data notice, which is shown once for each repository', async () => {
     const { runtime, start, asked, repo } = setup();
-    const refused = start({ accept: () => Promise.resolve(false) });
+    const refused = start({}, () => false);
     await expect(refused).rejects.toThrow('was not accepted');
     const job = await start();
-    await start({ path: repo.path });
-    expect(asked).toEqual(['DATA']);
-    expect(runtime.report(job.jobId)).toMatchObject({
+    await start({ repoPath: repo.path });
+    expect(asked).toEqual(['DATA', 'DATA']);
+    expect(runtime.details(job.jobId)).toMatchObject({
       state: 'QUEUED',
       repositoryPath: repo.path,
       sourceRef: 'refs/heads/feature',
@@ -63,18 +73,16 @@ describe('a job starts', () => {
   it('without checks only when the user accepts that, and says where to add them', async () => {
     const base = 'version: 1\nchecks: [{ name: test, argv: [make, test] }]\n';
     const { start, asked } = setup('', { base });
-    const refused = start({ accept: ({ kind }) => Promise.resolve(kind === 'DATA') });
+    const refused = start({}, ({ kind }) => kind === 'DATA');
     await expect(refused).rejects.toThrow(
       /repos\/repo_\w{26}\.yaml\n {2}proposed by the repository: test: \["make","test"\]/,
     );
-    const accept: StartRequest['accept'] = ({ kind }) => {
-      asked.push(kind);
-      return Promise.resolve(kind !== 'COMMAND');
-    };
-    const { proposals } = await start({ accept });
+    const decide = ({ kind }: Notice) => kind !== 'COMMAND';
+    asked.length = 0;
+    const { proposals } = await start({}, decide);
     expect(asked).toEqual(['COMMAND', 'NO_CHECKS']);
     expect(proposals).toMatchObject([{ kind: 'check', name: 'test', argv: ['make', 'test'] }]);
-    await start({ accept });
+    await start({}, decide);
     expect(asked).toEqual(['COMMAND', 'NO_CHECKS', 'COMMAND']);
   });
 
@@ -94,7 +102,7 @@ describe('a job starts', () => {
   it('with the settings of the base, not those of the branch under review', async () => {
     const limit = (n: number) => `version: 1\nworkflow: { maxIterations: ${n} }\n`;
     const { runtime, start } = setup(CHECK, { base: limit(3), feature: limit(1) });
-    expect(runtime.report((await start()).jobId).maxIterations).toBe(3);
+    expect(runtime.details((await start()).jobId).maxIterations).toBe(3);
   });
 
   it('with the settings of the user for this repository, and flags above all', async () => {
@@ -102,17 +110,17 @@ describe('a job starts', () => {
     const { repositoryConfigPath } = await start();
     const name = repositoryConfigPath.slice(repositoryConfigPath.indexOf('repos/'));
     configure(name, `${CHECK}workflow: { maxIterations: 4 }\n`);
-    expect(runtime.report((await start()).jobId).maxIterations).toBe(4);
+    expect(runtime.details((await start()).jobId).maxIterations).toBe(4);
     const quick = await start({ profile: 'quick', maxIterations: 7 });
-    expect(runtime.report(quick.jobId)).toMatchObject({ profile: 'quick', maxIterations: 7 });
+    expect(runtime.details(quick.jobId)).toMatchObject({ profile: 'quick', maxIterations: 7 });
   });
 
   it('in place of another one', async () => {
     const { runtime, start } = setup();
     const { jobId } = await start();
     const next = await start({ supersedes: jobId });
-    expect(runtime.report(jobId).state).toBe('CANCELLED');
-    expect(runtime.report(next.jobId).supersedesJobId).toBe(jobId);
+    expect(runtime.details(jobId).state).toBe('CANCELLED');
+    expect(runtime.details(next.jobId).supersedesJobId).toBe(jobId);
     await expect(start({ supersedes: 'x' })).rejects.toThrow('not a job ID');
   });
 
@@ -131,8 +139,8 @@ describe('one user', () => {
     expect(() => open()).toThrow('already running');
     await runtime.close();
     const next = open();
-    expect(next.report(jobId).state).toBe('QUEUED');
-    expect(() => next.report('job_x')).toThrow('there is no job');
+    expect(next.details(jobId).state).toBe('QUEUED');
+    expect(() => next.details('job_x')).toThrow('there is no job');
     const dir = process.platform === 'darwin' ? 'Library/Application Support/ReviewLoop' : '';
     const dataDir = join(home, dir || '.local/share/reviewloop');
     expect(statSync(dataDir).mode & 0o777).toBe(0o700);
