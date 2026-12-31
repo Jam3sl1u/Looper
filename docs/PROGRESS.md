@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 6, daemon and API. Built, in review. Phase 5 is in review as [pull request 6](https://github.com/Jam3sl1u/Looper/pull/6). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
+**Current phase:** 7, VS Code extension. Built, in review. Phases 5 and 6 are in review as pull requests [6](https://github.com/Jam3sl1u/Looper/pull/6) and [7](https://github.com/Jam3sl1u/Looper/pull/7). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
 
 The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a branch and a pull request on top of the one before, so they are merged in order.
 
@@ -88,6 +88,8 @@ The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a bra
 | 2026-12-31 | 6.5 Apply, patch, discard, cleanup | see the pull request |
 | 2026-12-31 | 6.6 Every command through the daemon | see the pull request |
 | 2026-12-31 | 6.7 launchd and systemd service | see the pull request |
+| 2026-12-31 | Phase 7 technical plan | see the pull request |
+| 2026-12-31 | 7.1 to 7.3 Extension: commands, tree, questions, diffs, status bar, package | see the pull request |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -202,6 +204,14 @@ Changes to the design are listed in [the plan](plans/PHASE_5.md#changes-to-the-d
 | Service | The systemd unit passes `systemd-analyze verify`. **Neither service was installed on a real machine yet** |
 
 Changes to the design are listed in [the plan](plans/PHASE_6.md#changes-to-the-design).
+
+## Phase 7 results
+
+| Check | Result |
+|---|---|
+| With a stand-in for the VS Code API and a real daemon | Start, notices, question, finding, code, diff, apply, hostile text, a daemon that goes and comes back |
+| In real VS Code 1.151.1 on Linux | The `.vsix` was installed. It connected, listed the job, and opened a finding, the code and the diff |
+| Cursor, macOS, remote workspaces | **Not tested** |
 
 ## User decisions
 

@@ -49,5 +49,7 @@ jobs:
         # Shows its own result even if something above failed.
         if: ${{ !cancelled() }}
         run: pnpm test:contract
+      - name: The VS Code extension can be packaged
+        run: pnpm package:vscode
       - name: Working tree is unchanged
         run: test -z "$(git status --porcelain)"
