@@ -60,6 +60,9 @@ export class FakeWorkspace implements Workspace {
     this.#refs.set(ref, commit);
     return commit;
   }
+  moveRef(ref: string, commit: string): void {
+    this.#refs.set(ref, commit);
+  }
   deleteRef(ref: string): void {
     this.#refs.delete(ref);
   }
@@ -218,6 +221,11 @@ export class FakeWorkspace implements Workspace {
       for (const name of Object.keys(readTree(path))) rmSync(join(path, name));
       this.#write(path, this.#filesOf(this.#head(path)));
     });
+
+  reset: Workspace['reset'] = (path, commit) => {
+    this.#heads.set(path, commit);
+    return this.discardChanges(path);
+  };
 
   /** Follows a line by its text, which is enough for the small files of the tests. */
   locationMap: Workspace['locationMap'] = (_path, from, to) =>

@@ -84,6 +84,7 @@ export function createCrash(point?: CrashPoint) {
         'diff',
         'checkpoint',
         'discardChanges',
+        'reset',
       ]),
       checks: wrap('checks', deps.checks, ['run']),
       providers: Object.fromEntries(
