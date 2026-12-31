@@ -241,7 +241,8 @@ describe('the transcript', () => {
 });
 
 describe('a provider failure', () => {
-  const expected: Record<ProviderErrorKind, string> = {
+  // TRANSIENT is tried again: see retries.test.ts.
+  const expected: Record<Exclude<ProviderErrorKind, 'TRANSIENT'>, string> = {
     NOT_AUTHENTICATED: 'NOT_AUTHENTICATED',
     AUTH_MODE_MISMATCH: 'AUTH_MODE_MISMATCH',
     PAID_OVERAGE_DETECTED: 'PAID_OVERAGE_DETECTED',
@@ -253,7 +254,6 @@ describe('a provider failure', () => {
     INVALID_AGENT_OUTPUT: 'INVALID_AGENT_OUTPUT',
     TIMEOUT: 'PROVIDER_ERROR',
     CANCELLED: 'PROVIDER_ERROR',
-    TRANSIENT: 'PROVIDER_ERROR',
     CAPABILITY_MISSING: 'CAPABILITY_MISSING',
     SANDBOX_UNAVAILABLE: 'SANDBOX_UNAVAILABLE',
     POLICY_VIOLATION: 'POLICY_VIOLATION',
@@ -274,7 +274,11 @@ describe('a provider failure', () => {
       expect(t.provider.calls).toHaveLength(1);
       expect(t.job()).toMatchObject(
         kind === 'RATE_LIMITED'
-          ? { state: 'RATE_LIMITED', retryAt: 77, resumeState: 'INITIAL_REVIEW' }
+          ? {
+              state: 'RATE_LIMITED',
+              retryAt: t.world.clock.now() + 60_000,
+              resumeState: 'INITIAL_REVIEW',
+            }
           : { state: 'BLOCKED', reasonCode: reason, reasonDetail: 'why' },
       );
       expect(t.attempts()).toMatchObject([

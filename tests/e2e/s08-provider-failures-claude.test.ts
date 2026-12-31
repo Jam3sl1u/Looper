@@ -36,7 +36,8 @@ describe('S08: a failure of a provider stops the job with its reason', () => {
       1,
     ],
     ['a key', { init: { apiKeySource: 'user' }, messages: [ends] }, 'AUTH_MODE_MISMATCH', 1],
-    ['an overloaded service', claudeFailure('overloaded', 'Busy'), 'PROVIDER_ERROR', 1],
+    // It may pass by itself.
+    ['an overloaded service', claudeFailure('overloaded', 'Busy'), 'PROVIDER_ERROR', 3],
     ['a crash', { messages: [], stderr: 'panic', exit: 101 }, 'PROVIDER_ERROR', 1],
     ['an empty report', { messages: [ends] }, 'INVALID_AGENT_OUTPUT', 3],
   ];

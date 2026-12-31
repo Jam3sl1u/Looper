@@ -28,7 +28,8 @@ describe('S08: a failure of a provider stops the job with its reason', () => {
     ['an expired login', codexFailure('401 Unauthorized: token_expired'), 'NOT_AUTHENTICATED', 1],
     ['a usage limit', codexFailure(usageLimit), 'RATE_LIMITED', 1],
     ['a missing model', codexFailure('model_not_found'), 'MODEL_UNAVAILABLE', 1],
-    ['an overloaded service', codexFailure('server_overloaded'), 'PROVIDER_ERROR', 1],
+    // It may pass by itself.
+    ['an overloaded service', codexFailure('server_overloaded'), 'PROVIDER_ERROR', 3],
     ['something unknown', codexFailure('What?'), 'PROVIDER_ERROR', 1],
     ['a crash', { lines: [THREAD], stderr: 'panic', exit: 101 }, 'PROVIDER_ERROR', 1],
     // Two corrections are asked for first.
