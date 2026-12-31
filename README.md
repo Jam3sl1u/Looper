@@ -26,6 +26,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 5 plan](docs/plans/PHASE_5.md) | Detailed plan for questions, approvals, limits and recovery |
 | [Phase 6 plan](docs/plans/PHASE_6.md) | Detailed plan for the daemon, its API and applying results |
 | [Phase 7 plan](docs/plans/PHASE_7.md) | Detailed plan for the VS Code and Cursor extension |
+| [Phase 8 plan](docs/plans/PHASE_8.md) | Detailed plan for the JetBrains plugin |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
@@ -86,6 +87,16 @@ Install `apps/vscode-extension/out/reviewloop.vsix` with "Extensions: Install fr
 { "reviewloop.command": ["node", "/path/to/Looper/apps/cli/dist/main.js"] }
 ```
 
+### PyCharm and other JetBrains IDEs
+
+Needs version 2025.2 or newer, and Java 21 to build.
+
+```bash
+cd apps/jetbrains-plugin && ./gradlew buildPlugin
+```
+
+Install `build/distributions/reviewloop-0.0.0.zip` with Settings, Plugins, "Install Plugin from Disk…". Then say how to run ReviewLoop in Settings, Tools, ReviewLoop.
+
 ### Commands of a repository
 
 A repository can propose setup and check commands in `.reviewloop.yaml`. `start` asks once for each before it runs.
@@ -115,6 +126,7 @@ pnpm check
 | `apps/cli` | The `reviewloop` command |
 | `apps/daemon` | The background process: runs the engine, serves the local API |
 | `apps/vscode-extension` | The extension for VS Code and Cursor |
+| `apps/jetbrains-plugin` | The plugin for JetBrains IDEs, built with Gradle |
 | `packages/api-client` | Client for that API, for Node.js and browsers |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |

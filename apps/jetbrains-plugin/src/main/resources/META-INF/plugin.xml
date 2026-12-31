@@ -1,0 +1,25 @@
+<idea-plugin>
+  <id>dev.reviewloop</id>
+  <name>ReviewLoop</name>
+  <vendor url="https://github.com/Jam3sl1u/Looper">ReviewLoop</vendor>
+  <description><![CDATA[
+    Start a review of the branch you have open, follow it, answer questions, look at the changes and
+    apply the result. Two AI providers review and fix the branch, on a copy, and your own checks run
+    after each round. ReviewLoop itself must be installed on this machine. A review sends code of the
+    repository to OpenAI and Anthropic. You are asked once for each repository.
+  ]]></description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow
+        id="ReviewLoop"
+        anchor="right"
+        icon="/icons/reviewloop.svg"
+        factoryClass="dev.reviewloop.ReviewToolWindowFactory"/>
+    <notificationGroup id="ReviewLoop" displayType="BALLOON" toolWindowId="ReviewLoop"/>
+    <applicationConfigurable
+        parentId="tools"
+        id="dev.reviewloop.settings"
+        displayName="ReviewLoop"
+        instance="dev.reviewloop.ReviewConfigurable"/>
+  </extensions>
+</idea-plugin>

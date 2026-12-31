@@ -1,0 +1,113 @@
+{
+  "job": {
+    "schemaVersion": "1.0",
+    "id": "job_ID1",
+    "repositoryId": "repo_ID2",
+    "repositoryPath": "/home/me/app",
+    "profile": "standard",
+    "state": "COMPLETED",
+    "resumeState": null,
+    "reasonCode": null,
+    "reasonDetail": null,
+    "retryAt": null,
+    "sourceRef": "refs/heads/feature",
+    "baseRef": "refs/heads/main",
+    "sourceCommit": "commit5",
+    "baseCommit": "commit6",
+    "branch": "reviewloop/job-ID1",
+    "iteration": 1,
+    "maxIterations": 5,
+    "openFindings": 0,
+    "openQuestions": 0,
+    "pendingApprovals": 0,
+    "supersedesJobId": null,
+    "version": 15,
+    "lastSeq": 1,
+    "createdAt": 1,
+    "updatedAt": 1,
+    "finishedAt": 1,
+    "worktreePath": "/home/me/.local/share/reviewloop/worktrees/job_ID1",
+    "resultCommit": "commit7",
+    "findings": [
+      {
+        "id": "F1",
+        "status": "VERIFIED",
+        "severity": "MEDIUM",
+        "blocking": true,
+        "title": "leak",
+        "description": "There is a bug called leak.",
+        "evidence": "line 2 says so",
+        "recommendation": "",
+        "file": "src/app.ts",
+        "line": null
+      }
+    ],
+    "checks": [
+      {
+        "name": "test",
+        "required": true,
+        "outcome": "PASSED",
+        "preExisting": false,
+        "comparison": null,
+        "logSha256": "hash4"
+      }
+    ],
+    "approvals": [],
+    "questions": [
+      {
+        "topicKey": "token-lifetime",
+        "findingId": null,
+        "question": "How long may a token live?",
+        "context": "",
+        "whyItMatters": "It decides the fix.",
+        "paths": [],
+        "choices": [
+          {
+            "id": "short",
+            "label": "An hour",
+            "consequence": "Safer"
+          },
+          {
+            "id": "long",
+            "label": "A week",
+            "consequence": "Fewer logins"
+          }
+        ],
+        "recommendedChoiceId": null,
+        "blocking": true,
+        "id": "qst_ID3",
+        "status": "ANSWERED",
+        "answer": {
+          "choiceId": "short",
+          "text": null
+        }
+      }
+    ],
+    "remedies": []
+  },
+  "changes": {
+    "from": "commit5",
+    "to": "commit7",
+    "items": [
+      {
+        "path": "src/app.ts",
+        "kind": "modified",
+        "lines": 2
+      }
+    ]
+  },
+  "shown": {
+    "tree": [
+      "feature (app) | completed",
+      "  Findings | 1",
+      "    F1 leak | medium, verified",
+      "  Checks | 1",
+      "    test | passed",
+      "  Changed files | 1",
+      "    src/app.ts | modified, 2 line(s)"
+    ],
+    "findings": [
+      "F1  leak\nMEDIUM, VERIFIED, blocking\nsrc/app.ts\n\nThere is a bug called leak.\n\nEvidence\nline 2 says so\n\nRecommended\n\n"
+    ]
+  }
+}

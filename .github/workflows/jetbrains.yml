@@ -1,0 +1,36 @@
+name: jetbrains
+
+# Apart from the other checks, because it downloads two whole IDEs.
+on:
+  pull_request:
+    paths: ['apps/jetbrains-plugin/**', '.github/workflows/jetbrains.yml']
+  push:
+    branches: [main]
+    paths: ['apps/jetbrains-plugin/**', '.github/workflows/jetbrains.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jetbrains-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    name: JetBrains plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/jetbrains-plugin
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: ./gradlew test buildPlugin
+      - name: Works with the oldest and the newest supported IDE
+        run: ./gradlew verifyPlugin

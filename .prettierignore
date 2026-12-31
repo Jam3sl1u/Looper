@@ -3,3 +3,5 @@ dist/
 coverage/
 __snapshots__/
 *.md
+apps/jetbrains-plugin/build
+apps/jetbrains-plugin/.intellijPlatform
