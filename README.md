@@ -28,12 +28,30 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 7 plan](docs/plans/PHASE_7.md) | Detailed plan for the VS Code and Cursor extension |
 | [Phase 8 plan](docs/plans/PHASE_8.md) | Detailed plan for the JetBrains plugin |
 | [Phase 9 plan](docs/plans/PHASE_9.md) | Detailed plan for the dashboard |
+| [Phase 10 plan](docs/plans/PHASE_10.md) | Detailed plan for load tests, the security review and the guides |
+| [Live check](docs/LIVE_CHECK.md) | What to try with your own accounts, in order |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
 ## Use
 
-ReviewLoop runs from a checkout of this repository (see [Development](#development)). First check that everything is there. This calls no model:
+ReviewLoop runs from a checkout of this repository. It needs Node.js 22.13+ or 24, Git, pnpm 10.28.0 and about 2 GB of disk. On Linux it also needs `bubblewrap`, `socat` and `ripgrep`. In the checkout:
+
+```bash
+npm install --global pnpm@10.28.0
+```
+
+```bash
+pnpm install --frozen-lockfile && pnpm build
+```
+
+Messages of ReviewLoop call it `reviewloop`. To have that command everywhere, add this to your shell's startup file, with the path of your checkout. Without it, write `pnpm reviewloop` in the checkout.
+
+```bash
+alias reviewloop='node /path/to/Looper/apps/cli/dist/main.js'
+```
+
+Then check that everything is there. This calls no model:
 
 ```bash
 pnpm reviewloop doctor
@@ -109,6 +127,18 @@ Install `build/distributions/reviewloop-0.0.0.zip` with Settings, Plugins, "Inst
 ### Commands of a repository
 
 A repository can propose setup and check commands in `.reviewloop.yaml`. `start` asks once for each before it runs.
+
+### When something is wrong
+
+| Problem | What to do |
+|---|---|
+| `doctor` finds a problem | It says how to solve each one |
+| A job is blocked | `jobs status <job>` says why and shows the command that goes on |
+| `ReviewLoop does not run` | `daemon start`. If that fails, the log is in `~/Library/Logs/ReviewLoop`, on Linux in `~/.local/state/reviewloop/logs` |
+| On Ubuntu no command runs in the sandbox | [Containment by platform](docs/SECURITY.md#containment-by-platform) |
+| Checks fail in the sandbox but not for you | They have no network and none of your variables. Allow them in the settings, with `network` and `env` |
+| Update | `daemon stop`, `git pull`, then install and build again. Unfinished jobs go on |
+| Remove | `daemon uninstall`, `daemon stop`, then delete the checkout, `~/.config/reviewloop` and the data: `~/Library/Application Support/ReviewLoop`, on Linux `~/.local/share/reviewloop` |
 
 ## Development
 
