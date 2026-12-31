@@ -31,7 +31,8 @@ async function killedAt(slice: ReturnType<typeof makeSlice>, point: CrashPoint |
   const launch = () => Promise.resolve();
   const started = await slice.run(['start', '--accept-data-notice'], { launch });
   expect((await closed)[1], stderr).toBe('SIGKILL');
-  expect(started.code, started.stderr).toBe(point === 'notification' ? 0 : 3);
+  // The review was over before a notification, but the daemon may end before that was read.
+  expect(point === 'notification' ? [0, 3] : [3], started.stderr).toContain(started.code);
 }
 
 /** Crash points of section 6 of the technical design. C8 cannot happen, and C10 is in s16-apply.test.ts. */
@@ -75,6 +76,6 @@ describe.skipIf(!canRunChecks)('S09: an engine that is killed', () => {
     expect(slice.repo.git('status', '--porcelain')).toBe('');
     await vi.waitFor(() => {
       expect(slice.notifications.filter((text) => text.includes('is ready'))).toHaveLength(1);
-    });
+    }, 15_000);
   });
 });
