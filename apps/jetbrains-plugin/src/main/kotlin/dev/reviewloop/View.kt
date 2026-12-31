@@ -126,12 +126,11 @@ fun partsOf(job: Job, changes: Changes?): List<Entry> = buildList {
     job.reasonDetail?.let { add(Entry("reason", it)) }
     for (question in job.questions.orEmpty()) {
         if (question.status == "OPEN") {
-            add(Entry(question.id, question.question, "question", Target.ToQuestion(question)))
+            add(Entry(question.id, question.question, target = Target.ToQuestion(question)))
         }
     }
     for (approval in job.approvals.orEmpty()) {
-        val target = Target.ToApproval(approval)
-        add(Entry(approval.id, approvalName(approval), "needs your approval", target))
+        add(Entry(approval.id, approvalName(approval), target = Target.ToApproval(approval)))
     }
     addAll(
         group(

@@ -1,5 +1,4 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PyCharm
-import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.2.20"
@@ -18,7 +17,6 @@ dependencies {
     intellijPlatform {
         pycharm("2025.2.6.1")
         pluginVerifier()
-        testFramework(TestFrameworkType.Platform)
     }
     testImplementation("junit:junit:4.13.2")
 }
@@ -26,6 +24,8 @@ dependencies {
 kotlin { jvmToolchain(21) }
 
 intellijPlatform {
+    // For Java and form files. There are none.
+    instrumentCode = false
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
