@@ -1,5 +1,4 @@
 import { openStorage } from '@reviewloop/storage';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SequentialIds } from '../support/ids.js';
 import { canRunChecks, CHECK, makeSlice } from '../support/slice.js';
@@ -13,7 +12,7 @@ describe.skipIf(!canRunChecks)('under load', { timeout: 180_000 }, () => {
     await slice.stop();
 
     const storage = openStorage({
-      dataDir: join(slice.home, '.local/share/reviewloop'),
+      dataDir: slice.dataDir,
       now: () => 1,
     });
     const old = storage.jobs.get(first.id) ?? expect.fail('no job');

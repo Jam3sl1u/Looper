@@ -37,7 +37,7 @@ export function makeSlice({
   readonly settings?: string;
   readonly agents?: Behavior;
   readonly env?: Readonly<Record<string, string>>;
-  /** Tells the checks where the home directory and the repository are, as USER_HOME and REPO. */
+  /** Tells the checks where the home directory and the repository are, as USER_HOME and REPO, and its data as DATA. */
   readonly paths?: boolean;
   readonly wrap?: RuntimeOptions['wrap'];
 } = {}) {
@@ -57,7 +57,7 @@ export function makeSlice({
     HOME: home,
     REVIEWLOOP_NO_PROVIDERS: '1',
     ...env,
-    ...(paths && { USER_HOME: home, REPO: repo.path }),
+    ...(paths && { USER_HOME: home, REPO: repo.path, DATA: dataDir }),
   };
   const daemons: Daemon[] = [];
   async function launch(): Promise<void> {
