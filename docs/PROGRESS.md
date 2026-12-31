@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 8, JetBrains plugin. Built, in review. Phases 5 to 7 are in review as pull requests [6](https://github.com/Jam3sl1u/Looper/pull/6), [7](https://github.com/Jam3sl1u/Looper/pull/7) and [8](https://github.com/Jam3sl1u/Looper/pull/8). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
+**Current phase:** 9, dashboard. Built, in review. Phases 5 to 8 are in review as pull requests [6](https://github.com/Jam3sl1u/Looper/pull/6), [7](https://github.com/Jam3sl1u/Looper/pull/7), [8](https://github.com/Jam3sl1u/Looper/pull/8) and [9](https://github.com/Jam3sl1u/Looper/pull/9). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
 
 The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a branch and a pull request on top of the one before, so they are merged in order.
 
@@ -92,6 +92,8 @@ The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a bra
 | 2026-12-31 | 7.1 to 7.3 Extension: commands, tree, questions, diffs, status bar, package | see the pull request |
 | 2026-12-31 | Phase 8 technical plan | see the pull request |
 | 2026-12-31 | 8.1 to 8.3 Plugin: client, tool window, dialogs, package. S15 | see the pull request |
+| 2026-12-31 | Phase 9 technical plan | see the pull request |
+| 2026-12-31 | 9.1 to 9.3 Dashboard: sign-in, shared parts, pages | see the pull request |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -224,6 +226,15 @@ Changes to the design are listed in [the plan](plans/PHASE_6.md#changes-to-the-d
 | Plugin verifier | Compatible with PyCharm 2025.2.6.1 and 2026.3.2, no internal or deprecated API |
 | Answering a question in the IDE | **Not tried by hand**, only the client and the texts are tested |
 | Other JetBrains IDEs, macOS | **Not tested** |
+
+## Phase 9 results
+
+| Check | Result |
+|---|---|
+| Sign-in | A code works once and for a minute. The cookie alone, the second secret alone, another origin and the token from a page are refused |
+| In Chromium with a real daemon and scripted agents | Live updates, a cut connection, question, applying, errors, hostile text, keyboard |
+| Accessibility | axe finds nothing in the light and the dark theme |
+| Firefox, Safari, a screen reader | **Not tested** |
 
 ## User decisions
 

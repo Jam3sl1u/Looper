@@ -27,6 +27,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 6 plan](docs/plans/PHASE_6.md) | Detailed plan for the daemon, its API and applying results |
 | [Phase 7 plan](docs/plans/PHASE_7.md) | Detailed plan for the VS Code and Cursor extension |
 | [Phase 8 plan](docs/plans/PHASE_8.md) | Detailed plan for the JetBrains plugin |
+| [Phase 9 plan](docs/plans/PHASE_9.md) | Detailed plan for the dashboard |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
@@ -74,6 +75,14 @@ When a job needs you, it shows a desktop notification and says which command to 
 | `jobs discard <job>`, `cleanup` | Remove what finished jobs left behind |
 | `daemon stop`, `daemon status` | The background process |
 | `daemon install` | Start it when you log in |
+
+### Dashboard
+
+```bash
+pnpm reviewloop dashboard
+```
+
+Opens a page with all reviews in your browser. It only works on this machine, and only for you.
 
 ### VS Code and Cursor
 
@@ -126,6 +135,7 @@ pnpm check
 | `apps/cli` | The `reviewloop` command |
 | `apps/daemon` | The background process: runs the engine, serves the local API |
 | `apps/vscode-extension` | The extension for VS Code and Cursor |
+| `apps/dashboard` | The page that `reviewloop dashboard` opens |
 | `apps/jetbrains-plugin` | The plugin for JetBrains IDEs, built with Gradle |
 | `packages/api-client` | Client for that API, for Node.js and browsers |
 | `packages/contracts` | Shared schemas and types |
