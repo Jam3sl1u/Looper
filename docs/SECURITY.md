@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The dashboard and the editors are still design. Phase 10 repeats this review against the finished code.
+Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The VS Code extension shows text of others only as text. The dashboard and the JetBrains plugin are still design. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 

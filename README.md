@@ -25,6 +25,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 4 plan](docs/plans/PHASE_4.md) | Detailed plan for Git, checks and the first real run |
 | [Phase 5 plan](docs/plans/PHASE_5.md) | Detailed plan for questions, approvals, limits and recovery |
 | [Phase 6 plan](docs/plans/PHASE_6.md) | Detailed plan for the daemon, its API and applying results |
+| [Phase 7 plan](docs/plans/PHASE_7.md) | Detailed plan for the VS Code and Cursor extension |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
@@ -73,6 +74,20 @@ When a job needs you, it shows a desktop notification and says which command to 
 | `daemon stop`, `daemon status` | The background process |
 | `daemon install` | Start it when you log in |
 
+### VS Code and Cursor
+
+```bash
+pnpm package:vscode
+```
+
+Install `apps/vscode-extension/out/reviewloop.vsix` with "Extensions: Install from VSIX…". Then tell it how to run ReviewLoop, in your user settings:
+
+```json
+{ "reviewloop.command": ["node", "/path/to/Looper/apps/cli/dist/main.js"] }
+```
+
+### Commands of a repository
+
 A repository can propose setup and check commands in `.reviewloop.yaml`. `start` asks once for each before it runs.
 
 ## Development
@@ -99,6 +114,7 @@ pnpm check
 |---|---|
 | `apps/cli` | The `reviewloop` command |
 | `apps/daemon` | The background process: runs the engine, serves the local API |
+| `apps/vscode-extension` | The extension for VS Code and Cursor |
 | `packages/api-client` | Client for that API, for Node.js and browsers |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |

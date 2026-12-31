@@ -13,6 +13,11 @@ export default defineConfig({
         find: '@reviewloop/api-client/node',
         replacement: fileURLToPath(new URL('./packages/api-client/src/node.ts', import.meta.url)),
       },
+      // Exists only inside of VS Code.
+      {
+        find: 'vscode',
+        replacement: fileURLToPath(new URL('./tests/support/vscode.ts', import.meta.url)),
+      },
       {
         find: '@reviewloop/daemon',
         replacement: fileURLToPath(new URL('./apps/daemon/src/index.ts', import.meta.url)),

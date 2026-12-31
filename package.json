@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "boundaries": "depcruise packages apps tests --config .dependency-cruiser.cjs",
+    "package:vscode": "pnpm --dir apps/vscode-extension run package",
     "reviewloop": "node apps/cli/dist/main.js",
     "test": "vitest run",
     "test:contract": "vitest run --config vitest.contract.config.ts",

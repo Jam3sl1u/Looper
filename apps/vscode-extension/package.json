@@ -1,0 +1,237 @@
+{
+  "name": "reviewloop",
+  "displayName": "ReviewLoop",
+  "description": "Have a branch reviewed and fixed by two AI providers, on this machine.",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "reviewloop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jam3sl1u/Looper.git",
+    "directory": "apps/vscode-extension"
+  },
+  "categories": [
+    "Other"
+  ],
+  "type": "module",
+  "main": "./out/extension.cjs",
+  "files": [
+    "out/extension.cjs",
+    "media",
+    "README.md"
+  ],
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "A review sends code to two providers and runs commands of the project."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "configuration": {
+      "title": "ReviewLoop",
+      "properties": {
+        "reviewloop.command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "reviewloop"
+          ],
+          "scope": "machine",
+          "markdownDescription": "How to run ReviewLoop, such as `[\"node\", \"/path/to/Looper/apps/cli/dist/main.js\"]`. Used only to start it in the background."
+        },
+        "reviewloop.profile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Models and limits, such as standard, quick or deep. Empty: what your ReviewLoop configuration says."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "reviewloop",
+          "title": "ReviewLoop",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "reviewloop": [
+        {
+          "id": "reviewloop.jobs",
+          "name": "Reviews"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "reviewloop.jobs",
+        "contents": "No reviews yet.\n[Review This Branch](command:reviewloop.start)",
+        "when": "reviewloop.online"
+      },
+      {
+        "view": "reviewloop.jobs",
+        "contents": "ReviewLoop is not running.\n[Start It](command:reviewloop.connect)",
+        "when": "!reviewloop.online"
+      }
+    ],
+    "commands": [
+      {
+        "command": "reviewloop.start",
+        "title": "Review This Branch",
+        "category": "ReviewLoop",
+        "icon": "$(add)"
+      },
+      {
+        "command": "reviewloop.connect",
+        "title": "Start in the Background",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.pause",
+        "title": "Pause",
+        "category": "ReviewLoop",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "reviewloop.resume",
+        "title": "Continue",
+        "category": "ReviewLoop",
+        "icon": "$(play)"
+      },
+      {
+        "command": "reviewloop.cancel",
+        "title": "Cancel",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.apply",
+        "title": "Apply to Your Branch…",
+        "category": "ReviewLoop",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "reviewloop.accept",
+        "title": "Close Without Applying",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.discard",
+        "title": "Remove Files and Branch",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.patch",
+        "title": "Export as Patch…",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.log",
+        "title": "Show a Log…",
+        "category": "ReviewLoop"
+      },
+      {
+        "command": "reviewloop.code",
+        "title": "Go to Code",
+        "category": "ReviewLoop",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "reviewloop.open",
+        "title": "Open",
+        "category": "ReviewLoop"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "reviewloop.code",
+          "when": "false"
+        },
+        {
+          "command": "reviewloop.open",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "reviewloop.start",
+          "when": "view == reviewloop.jobs",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "reviewloop.pause",
+          "when": "viewItem == job.working",
+          "group": "inline"
+        },
+        {
+          "command": "reviewloop.resume",
+          "when": "viewItem == job.stopped",
+          "group": "inline"
+        },
+        {
+          "command": "reviewloop.apply",
+          "when": "viewItem == job.ready",
+          "group": "inline"
+        },
+        {
+          "command": "reviewloop.code",
+          "when": "viewItem == finding.code",
+          "group": "inline"
+        },
+        {
+          "command": "reviewloop.accept",
+          "when": "viewItem == job.ready",
+          "group": "2_end@1"
+        },
+        {
+          "command": "reviewloop.cancel",
+          "when": "viewItem =~ /^job\\.(?!ended)/",
+          "group": "2_end@2"
+        },
+        {
+          "command": "reviewloop.patch",
+          "when": "viewItem =~ /^job\\./",
+          "group": "1_look@1"
+        },
+        {
+          "command": "reviewloop.log",
+          "when": "viewItem =~ /^job\\./",
+          "group": "1_look@2"
+        },
+        {
+          "command": "reviewloop.discard",
+          "when": "viewItem == job.ended",
+          "group": "2_end@3"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=out/extension.cjs",
+    "package": "pnpm bundle && vsce package --no-dependencies --skip-license --out out/reviewloop.vsix"
+  },
+  "devDependencies": {
+    "@reviewloop/api-client": "workspace:*",
+    "@reviewloop/contracts": "workspace:*",
+    "@types/vscode": "1.96.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "zod": "4.6.7"
+  }
+}
