@@ -10,4 +10,5 @@ export {
   type NewJobRequest,
 } from './engine.js';
 export type { RunOptions } from './scheduler.js';
+export type { ApplyRequest } from './results.js';
 export * from './types.js';

@@ -7,6 +7,7 @@ import { applyCommand, applyEvent } from './commit.js';
 import { loadFindings, saveFindingChanges } from './findings.js';
 import { isDisputeQuestion, openBlocking } from './questions.js';
 import { refsMoved } from './freshness.js';
+import { type ApplyRequest, applyResult, discardResult } from './results.js';
 import { STAGE_HANDLERS } from './stages/index.js';
 import { createScheduler, type RunOptions } from './scheduler.js';
 import { type EngineDeps, EngineError, type StageHandlers } from './types.js';
@@ -66,6 +67,10 @@ export interface Engine {
    * without it.
    */
   decide(approvalId: string, request: DecisionRequest, by: Actor): JobRecord;
+  /** Brings a ready result into a branch of the user, and ends the job. Never pushes. */
+  apply(jobId: string, request: ApplyRequest, by?: Actor): Promise<{ readonly commit: string }>;
+  /** Removes what an ended job left in the repository. */
+  discard(jobId: string, branch: 'delete' | 'keep unless merged', by?: Actor): Promise<JobRecord>;
   /** Works on jobs until the signal is aborted. Rejects if the engine itself fails. */
   run(signal: AbortSignal, options?: RunOptions): Promise<void>;
 }
@@ -234,6 +239,16 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
         );
       });
       scheduler.wake();
+      return job;
+    },
+    async apply(jobId, request, by = LOCAL_USER) {
+      const result = await applyResult(deps, jobId, request);
+      audit(by, 'RESULT_APPLIED', jobId, { ...request, ...result });
+      return result;
+    },
+    async discard(jobId, branch, by = LOCAL_USER) {
+      const job = await discardResult(deps, jobId, branch);
+      audit(by, 'JOB_DISCARDED', jobId, { branch });
       return job;
     },
     async accept(jobId, by) {

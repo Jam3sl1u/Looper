@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from 'nod
 import { basename, join } from 'node:path';
 import type { Git } from './exec.js';
 import { locateRepository } from './preflight.js';
-import { loadRecord, saveRecord, type WorktreeRecord } from './record.js';
+import { loadRecord, removeRecord, saveRecord, type WorktreeRecord } from './record.js';
 import { findCommit } from './refs.js';
 
 /** `reviewloop/job-<ulid>`. The path of a worktree ends with the job's ID. */
@@ -90,4 +90,22 @@ export async function prepareWorktree(
   if (gitDir === null) throw new Error('Git does not know the worktree that it made');
   saveRecord(path, { ...wanted, gitDir });
   return { path, branch };
+}
+
+/** Removes a worktree of ReviewLoop, and its branch if that is still where it is expected. */
+export async function removeWorktree(
+  git: Git,
+  path: string,
+  branchAt: string | null,
+): Promise<void> {
+  const record = loadRecord(path);
+  if (!record) return;
+  const { rootPath, commonDir, branch } = record;
+  if (findGitDir(commonDir, path) !== null) {
+    await git.run(rootPath, ['worktree', 'remove', '--force', '--force', path]);
+  }
+  rmSync(path, { recursive: true, force: true });
+  if (branchAt !== null)
+    await git.run(rootPath, ['update-ref', '-d', `refs/heads/${branch}`, branchAt]);
+  removeRecord(path);
 }

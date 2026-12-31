@@ -227,6 +227,12 @@ export class FakeWorkspace implements Workspace {
     return this.discardChanges(path);
   };
 
+  // Applying needs real Git: see tests/e2e/s16-apply.test.ts.
+  remove: Workspace['remove'] = () => Promise.reject(new Error('not simulated'));
+  isKeptElsewhere: Workspace['isKeptElsewhere'] = () => Promise.reject(new Error('not simulated'));
+  prepareApply: Workspace['prepareApply'] = () => Promise.reject(new Error('not simulated'));
+  moveBranch: Workspace['moveBranch'] = () => Promise.reject(new Error('not simulated'));
+
   /** Follows a line by its text, which is enough for the small files of the tests. */
   locationMap: Workspace['locationMap'] = (_path, from, to) =>
     Promise.resolve().then(() => {

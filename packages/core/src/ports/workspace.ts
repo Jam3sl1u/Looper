@@ -5,7 +5,11 @@ export type WorkspaceErrorCode =
   | 'INVALID_REPOSITORY'
   | 'INVALID_REF'
   /** Something is there that ReviewLoop did not create. */
-  | 'AMBIGUOUS_STATE';
+  | 'AMBIGUOUS_STATE'
+  /** Why a result was not applied. Nothing was changed. */
+  | 'TARGET_MOVED'
+  | 'WORKSPACE_DIRTY'
+  | 'CONFLICT';
 
 export class WorkspaceError extends Error {
   override readonly name = 'WorkspaceError';
@@ -87,6 +91,24 @@ export interface Workspace {
   discardChanges(path: string): Promise<void>;
   /** Puts branch and files at a commit of this job. Everything that came after it is gone. */
   reset(path: string, commit: string): Promise<void>;
+  /** Removes the worktree, and the branch if it is at `commit`. Harmless if they are gone. */
+  remove(path: string, branchAt: string | null): Promise<void>;
+  /** Whether another branch or tag has this commit, so that nothing is lost without ours. */
+  isKeptElsewhere(rootPath: string, branch: string, commit: string): Promise<boolean>;
+  /**
+   * The commit that a target branch would get. Changes no file and no branch. Fails with CONFLICT
+   * if the result does not fit.
+   */
+  prepareApply(request: {
+    rootPath: string;
+    mode: 'fast-forward' | 'cherry-pick';
+    target: string;
+    sourceCommit: string;
+    resultCommit: string;
+    message: string;
+  }): Promise<string>;
+  /** Moves a branch of the user, and their files if they have it checked out. All or nothing. */
+  moveBranch(request: { rootPath: string; ref: string; from: string; to: string }): Promise<void>;
   /** Follows lines from one commit or tree to another. */
   locationMap(path: string, from: string, to: string): Promise<MapPlace>;
 }

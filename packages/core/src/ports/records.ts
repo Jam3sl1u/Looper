@@ -1,4 +1,5 @@
 import {
+  ApplyStatus,
   AgentQuestion,
   Answer,
   ApprovalKind,
@@ -305,6 +306,20 @@ export const QuestionRecord = z.strictObject({
   answer: Answer.nullable(),
 });
 export type QuestionRecord = z.infer<typeof QuestionRecord>;
+
+/** A change to a branch of the user. Stored before Git is called, so that a crash can be sorted out. */
+export const ApplyOperationRecord = z.strictObject({
+  id: idSchema('applyOperation'),
+  jobId: idSchema('job'),
+  mode: z.enum(['fast-forward', 'cherry-pick']),
+  targetRef: z.string(),
+  expectedBefore: GitObjectId,
+  expectedAfter: GitObjectId.nullable(),
+  status: ApplyStatus,
+  createdAt: Timestamp,
+  finishedAt: Timestamp.nullable(),
+});
+export type ApplyOperationRecord = z.infer<typeof ApplyOperationRecord>;
 
 export const ApprovalRecord = z.strictObject({
   id: idSchema('approval'),

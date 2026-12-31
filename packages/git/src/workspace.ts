@@ -1,9 +1,4 @@
-import {
-  type ChangedFile,
-  type Snapshot,
-  type Workspace,
-  WorkspaceError,
-} from '@reviewloop/core/ports';
+import { type Snapshot, type Workspace, WorkspaceError } from '@reviewloop/core/ports';
 import type { Environment } from '@reviewloop/security';
 import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -11,9 +6,11 @@ import { createGit, type Git, GitError, type GitPlace, splitZ } from './exec.js'
 import { listFiles, readTexts, SUBMODULE } from './objects.js';
 import { createPlaceMap } from './places.js';
 import { locateRepository, requireMergeBase } from './preflight.js';
+import { moveBranch, prepareApply } from './apply.js';
+import { DIFF, listChanges } from './diff.js';
 import { openWorktree, type OwnWorktree } from './record.js';
 import { findCommit, requireCommit } from './refs.js';
-import { prepareWorktree } from './worktree.js';
+import { prepareWorktree, removeWorktree } from './worktree.js';
 
 const AUTHOR = { NAME: 'ReviewLoop', EMAIL: 'reviewloop@localhost' };
 const IDENTITY = Object.fromEntries(
@@ -22,7 +19,6 @@ const IDENTITY = Object.fromEntries(
   ),
 );
 const ATTEMPT = 'ReviewLoop-Attempt';
-const DIFF = ['diff-tree', '-r', '--no-ext-diff', '--no-textconv', '--no-color'];
 /** Older than any command of ours can be while the engine starts another one. */
 const STALE_LOCK_MS = 5000;
 const MAX_PATHS = 500;
@@ -89,39 +85,6 @@ async function takeSnapshot(git: Git, { place, record }: OwnWorktree): Promise<S
   const head = await requireCommit(git, place, 'HEAD');
   const { tree: headTree, parent, attemptId } = await readCommit(git, place, head);
   return { head, headTree, tree: await writeTree(git, place), parent, attemptId };
-}
-
-const KINDS: Readonly<Record<string, ChangedFile['kind']>> = { A: 'added', D: 'deleted' };
-
-async function listChanges(
-  git: Git,
-  place: GitPlace,
-  from: string,
-  to: string,
-): Promise<ChangedFile[]> {
-  const { stdout } = await git.run(place, [
-    ...DIFF,
-    '-z',
-    '--raw',
-    '--numstat',
-    '--no-renames',
-    from,
-    to,
-  ]);
-  const parts = splitZ(stdout);
-  const kinds: [path: string, kind: ChangedFile['kind']][] = [];
-  let at = 0;
-  // First all files with their kind, then all files with their lines.
-  for (; parts[at]?.startsWith(':') === true; at += 2) {
-    kinds.push([parts[at + 1] ?? '', KINDS[parts[at]?.at(-1) ?? ''] ?? 'modified']);
-  }
-  const lines = new Map(
-    parts.slice(at).map((part) => {
-      const [added = '', removed = '', ...path] = part.split('\t');
-      return [path.join('\t'), added === '-' ? null : Number(added) + Number(removed)];
-    }),
-  );
-  return kinds.map(([path, kind]) => ({ path, kind, lines: lines.get(path) ?? null }));
 }
 
 const isPlainPath = (path: string): boolean =>
@@ -224,6 +187,24 @@ export function createGitWorkspace(options: {
         await git.run(place, ['read-tree', '--reset', '-u', 'HEAD']);
         await git.run(place, ['clean', '-ffdq']);
       }),
+
+    async remove(path, branchAt) {
+      await (queues.get(path) ?? Promise.resolve()).catch(() => undefined);
+      await removeWorktree(git, path, branchAt);
+    },
+
+    async isKeptElsewhere(rootPath, branch, commit) {
+      const refs = await git.text(rootPath, [
+        'for-each-ref',
+        '--format=%(refname)',
+        '--contains',
+        commit,
+      ]);
+      return refs.split('\n').some((ref) => ref !== '' && ref !== `refs/heads/${branch}`);
+    },
+
+    prepareApply: (request) => prepareApply(git, request),
+    moveBranch: (request) => moveBranch(git, request),
 
     locationMap: (path, from, to) =>
       use(path, async ({ place }) => createPlaceMap(git, place, from, to)),
