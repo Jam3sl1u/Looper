@@ -5,12 +5,7 @@
     "incremental": true,
     "tsBuildInfoFile": "node_modules/.cache/tests.tsbuildinfo"
   },
-  "include": [
-    "*.ts",
-    "tests/**/*.ts",
-    "packages/*/test/**/*.ts",
-    "apps/*/test/**/*.ts"
-  ],
+  "include": ["*.ts", "tests/**/*.ts", "packages/*/test/**/*.ts", "apps/*/test/**/*.ts"],
   "references": [
     {
       "path": "apps/cli"

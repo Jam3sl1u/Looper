@@ -86,7 +86,7 @@ Any pair not listed is illegal: `transition()` returns `ILLEGAL_TRANSITION` and 
 
 For `STALE` jobs the usual path is `reviewloop start --supersedes <job>`: a new job against the new commits, with the old one moved to `CANCELLED` and linked. There is no automatic rebase.
 
-New commits on the source branch **during** a job are normal, because the developer keeps working. They add a warning event. The final gate then reports `STALE`; the user can still export the patch.
+New commits on the source branch **during** a job are normal, because the developer keeps working. They add a warning event. The final gate then reports `STALE`. A finished job is compared with its branches every minute while an engine runs: it turns `STALE`, valid again when they move back, or `COMPLETED` when the source branch now is the result; the user can still export the patch.
 
 ### Block reasons
 
@@ -101,7 +101,7 @@ New commits on the source branch **during** a job are normal, because the develo
 | `INVALID_AGENT_OUTPUT`, `PROVIDER_REFUSED`, `PROVIDER_ERROR` | Retry, or cancel |
 | `SETUP_FAILED`, `CHECKS_NOT_CONFIGURED`, `CHECK_INFRASTRUCTURE` | Fix the cause outside ReviewLoop, then resume |
 | `POLICY_VIOLATION`, `APPROVAL_DENIED` | Inspect, then retry or cancel |
-| `AMBIGUOUS_STATE` | Choose to keep or discard the partial work |
+| `AMBIGUOUS_STATE` | Discard the partial work, of which a copy is kept, or cancel, which leaves the worktree as it is |
 
 A job's configuration is frozen, so changed configuration needs a new job. A remedy is accepted only if it fits the stored reason, and a raised limit must be higher than before.
 
@@ -223,7 +223,7 @@ Waivers name one check, one job and one failure signature, with a reason. They c
 
 ### Crash points
 
-On startup the engine takes the instance lock, then reconciles every non-terminal job before scheduling anything.
+On startup the engine takes the instance lock and frees the leases of the engine before it, then reconciles every non-terminal job before scheduling anything.
 
 | # | Crash happens | Found by | Recovery |
 |---|---|---|---|
@@ -659,12 +659,12 @@ Evaluated after each accepted review and each checkpoint:
 |---|---|---|
 | Iterations | `iteration = maxIterations` (5) and changes are still required | `MAX_ITERATIONS` |
 | Repeated finding | A blocking finding has had `maxRepeatedFindingAttempts` (2) fix attempts and is still present | `REPEATED_FINDING` |
-| Oscillation | A checkpoint tree equals any earlier tree of this job except its parent | `OSCILLATION` |
+| Oscillation | The tree of a fix, before it is committed, equals any earlier tree of this job except its parent | `OSCILLATION` |
 | No change | The diff is empty | Counts as an attempt on each target, so the repeat rule stops it |
 | Disputes | A finding is maintained twice against the planner | Question to the user |
 | Broad edit | Over the size limits | `BROAD_EDIT` |
 | Final reviews | Over `maxFinalReviews` (2) | `FINAL_REVIEW_LIMIT` |
-| Time | Active time over `jobActiveTimeLimit` (4 h); waiting time excluded | `JOB_TIME_LIMIT` |
+| Time | Active time over `jobActiveTimeLimit` (4 h); waiting time and interrupted attempts excluded | `JOB_TIME_LIMIT` |
 
 None of these can produce readiness.
 

@@ -2,7 +2,7 @@
 
 A local engine that has one AI provider review a Git branch, another plan and make the fixes, runs your checks, and repeats until the branch is ready or needs you. Your own checkout is never touched.
 
-> **Status: early development.** `reviewloop start` reviews and fixes a real branch, with real Git and your own checks. In tests this works with scripted agents. **It has not been run with real accounts yet**, and it cannot take answers or approvals yet. See [progress](docs/PROGRESS.md).
+> **Status: early development.** `reviewloop start` reviews and fixes a real branch, with real Git and your own checks. In tests this works with scripted agents. **It has not been run with real accounts yet.** See [progress](docs/PROGRESS.md).
 
 - Reviews: Codex. Planning and fixes: Claude.
 - Uses the Codex and Claude logins you already have on your machine. Never switches to paid API billing by itself.
@@ -23,6 +23,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 2 plan](docs/plans/PHASE_2.md) | Detailed plan for the engine |
 | [Phase 3 plan](docs/plans/PHASE_3.md) | Detailed plan for the real providers |
 | [Phase 4 plan](docs/plans/PHASE_4.md) | Detailed plan for Git, checks and the first real run |
+| [Phase 5 plan](docs/plans/PHASE_5.md) | Detailed plan for questions, approvals, limits and recovery |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
@@ -54,6 +55,18 @@ pnpm reviewloop start --repo /path/to/repository --source my-branch --base main
 
 The result is a branch `reviewloop/job-…` in your repository. Nothing is merged or pushed. Ctrl-C stops cleanly and prints the command that continues.
 
+When a job needs you, it shows a desktop notification and says which command to use:
+
+| Command | Purpose |
+|---|---|
+| `jobs list`, `jobs status <job>` | What there is, and what to do next |
+| `jobs questions <job>`, `jobs answer <job> <question>` | Questions of the models |
+| `jobs approve <job> <approval>`, `jobs deny …` | A change outside the plan, or a check that already failed before |
+| `jobs resume <job>` | Go on. Takes advice for the model, or a higher limit |
+| `jobs accept <job>`, `jobs cancel <job>` | Close a job |
+
+A repository can propose setup and check commands in `.reviewloop.yaml`. `start` asks once for each before it runs.
+
 ## Development
 
 Needs Node.js 22.13+ or 24, Git, and pnpm 10.28.0. On Linux the sandbox also needs `bubblewrap`, `socat` and `ripgrep`.
@@ -76,7 +89,7 @@ pnpm check
 
 | Path | Contents |
 |---|---|
-| `apps/cli` | The `reviewloop` command: `doctor`, `start` and `resume` |
+| `apps/cli` | The `reviewloop` command: `doctor`, `start` and `jobs` |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |
 | `packages/core` | The engine: states, rules, readiness gate, stages, scheduler |
@@ -85,6 +98,7 @@ pnpm check
 | `packages/git` | Checks the repository, makes worktrees, snapshots and checkpoints |
 | `packages/validation` | Runs setup and checks in the sandbox, finds failing tests |
 | `packages/provider-codex`, `packages/provider-claude` | Adapters for the two SDKs |
+| `packages/notifications` | Desktop notifications |
 | `packages/runtime` | Puts the parts together: starting a job, lock, log, doctor |
 | `packages/provider-fake` | Scripted agents for tests |
 | `config/` | Built-in defaults and profiles |

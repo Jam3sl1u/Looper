@@ -199,7 +199,11 @@ describe('a process that an earlier engine left', () => {
 
   it('is ended when it does not end by itself', async () => {
     const { child, ...left } = sleeper();
-    const ended = new Promise((resolve) => child.once('exit', (_, signal) => resolve(signal)));
+    const ended = new Promise((resolve) =>
+      child.once('exit', (_, signal) => {
+        resolve(signal);
+      }),
+    );
     await endLeftover(left, 100);
     expect(await ended).toBe('SIGKILL');
   });

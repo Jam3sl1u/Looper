@@ -1,7 +1,7 @@
 // Lets a separate Node process run our TypeScript without a build, as the tests do.
 import { existsSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 
 const root = new URL('../../../', import.meta.url);
 

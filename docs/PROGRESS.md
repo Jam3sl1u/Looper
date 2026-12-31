@@ -1,8 +1,8 @@
 # Progress
 
-**Current phase:** 4, Git and vertical slice. Built, in review in [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5). Work stops here until the go-ahead for Phase 5.
+**Current phase:** 5, reliability and human input. Built, in review. Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
 
-**Phase 3 is not in `main` yet.** [Pull request 4](https://github.com/Jam3sl1u/Looper/pull/4) was merged into the Phase 2 branch, after that branch had been squashed into `main` with [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3). The Phase 4 branch contains it, and its pull request will bring it into `main`.
+The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a branch and a pull request on top of the one before, so they are merged in order.
 
 **Integration with real accounts is unproven.** The real Codex and Claude programs have run, but only against a local server with a dummy key. No model has been called. Only the user can change that, with [the manual smoke test](research/PROVIDER_CAPABILITIES.md#7-manual-smoke-test-macos).
 
@@ -76,6 +76,13 @@
 | 2026-12-26 | 4.5 S01, S02, S03 and stop and resume through the command line, with real Git and real checks (5 tests) | `b1bc7d4` |
 | 2026-12-26 | 4.5 S07, S10 and S14: known and new failures, a dirty checkout that stays byte-identical, a hostile repository (7 tests) | `4355ca9` |
 | 2026-12-26 | 4.5 Tests for two second layers in Git, found missing by breaking the code on purpose | `8511644` |
+| 2026-12-31 | Phase 5 technical plan | see the pull request |
+| 2026-12-31 | 5.1 Approvals, commands a repository proposes, remedies, audit log, `jobs` commands | see the pull request |
+| 2026-12-31 | 5.2 Desktop notifications | see the pull request |
+| 2026-12-31 | 5.3 Oscillation, broad edits and the time limit | see the pull request |
+| 2026-12-31 | 5.4 Retries, and going on when a limit is over | see the pull request |
+| 2026-12-31 | 5.5 Recovery from a killed process at C1 to C9 | see the pull request |
+| 2026-12-31 | 5.6 Stale results | see the pull request |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -164,6 +171,20 @@ Changes to the design are listed in [the plan, section 3](plans/PHASE_4.md#3-cor
 
 Not in this phase, as planned: answers, approvals and remedies on the command line, running commands that a repository proposes, applying a result, cleanup of worktrees.
 
+## Phase 5 results
+
+| Check | Result |
+|---|---|
+| S04 to S09, S11 to S13 | Passed, except applying in S11, which is part of Phase 6 |
+| S09 | A real process is ended with `SIGKILL` at C1, C2, C3, C4, C5, C7 and C9, on real Git and SQLite. Another process then finishes the job, with one commit and one notification. C6 needs a commit of someone else and is tested in the engine |
+| Notifications | The commands for macOS and Linux are tested, **but none was shown on a real desktop yet** |
+
+Changes to the design are listed in [the plan](plans/PHASE_5.md#changes-to-the-design). Found while building:
+
+- After a crash, `resume` no longer waits up to a minute: whoever holds the instance lock knows that the other engine is gone.
+- A user who merges the result by hand moves the source branch. That looked stale, and now completes the job.
+- `reviewloop resume` is now `reviewloop jobs resume`, as in the build plan.
+
 ## User decisions
 
 | Date | Decision |
@@ -175,6 +196,8 @@ Not in this phase, as planned: answers, approvals and remedies on the command li
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
 | 2026-12-24 | Phase 2 was not finished or merged as believed: finish it first, then build Phase 3 in a pull request on top of it |
 | 2026-12-26 | Go-ahead for Phase 4: plan first, then build on another branch and open a pull request |
+| 2026-12-31 | Build every remaining phase, each on its own branch with a pull request that contains the plan. Keep it simple. Ask when input is needed |
+| 2026-12-31 | The user is the only author of commits and pull requests |
 
 ## Open
 
@@ -187,6 +210,5 @@ Not in this phase, as planned: answers, approvals and remedies on the command li
 
 ## Next
 
-1. The user reviews and merges [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), which brings Phase 3 into `main` too.
+1. The user reviews and merges the pull requests, in order.
 2. The user runs the manual smoke test, and then `reviewloop start` on a small repository.
-3. Phase 5, after the go-ahead: its technical plan first.

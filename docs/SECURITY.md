@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: the controls for agents, Git, checks, logs and stored files are built and tested, with scripted agents (Phases 3 and 4). Approvals, applying results, the daemon and its API are still design. Phase 10 repeats this review against the finished code.
+Status: the controls for agents, Git, checks, logs and stored files are built and tested, with scripted agents (Phases 3 to 5). Applying results, the daemon and its API are still design. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 
