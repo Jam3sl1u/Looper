@@ -1,0 +1,82 @@
+{
+  "job": {
+    "schemaVersion": "1.0",
+    "id": "job_ID1",
+    "repositoryId": "repo_ID2",
+    "repositoryPath": "/home/me/app",
+    "profile": "standard",
+    "state": "AWAITING_HUMAN_INPUT",
+    "resumeState": "INITIAL_REVIEW",
+    "reasonCode": null,
+    "reasonDetail": null,
+    "retryAt": null,
+    "sourceRef": "refs/heads/feature",
+    "baseRef": "refs/heads/main",
+    "sourceCommit": "commit5",
+    "baseCommit": "commit6",
+    "branch": "reviewloop/job-ID1",
+    "iteration": 0,
+    "maxIterations": 5,
+    "openFindings": 0,
+    "openQuestions": 1,
+    "pendingApprovals": 0,
+    "supersedesJobId": null,
+    "version": 7,
+    "lastSeq": 1,
+    "createdAt": 1,
+    "updatedAt": 1,
+    "finishedAt": null,
+    "worktreePath": "/home/me/.local/share/reviewloop/worktrees/job_ID1",
+    "resultCommit": null,
+    "findings": [],
+    "checks": [
+      {
+        "name": "test",
+        "required": true,
+        "outcome": "PASSED",
+        "preExisting": false,
+        "comparison": null,
+        "logSha256": "hash4"
+      }
+    ],
+    "approvals": [],
+    "questions": [
+      {
+        "topicKey": "token-lifetime",
+        "findingId": null,
+        "question": "How long may a token live?",
+        "context": "",
+        "whyItMatters": "It decides the fix.",
+        "paths": [],
+        "choices": [
+          {
+            "id": "short",
+            "label": "An hour",
+            "consequence": "Safer"
+          },
+          {
+            "id": "long",
+            "label": "A week",
+            "consequence": "Fewer logins"
+          }
+        ],
+        "recommendedChoiceId": null,
+        "blocking": true,
+        "id": "qst_ID3",
+        "status": "OPEN",
+        "answer": null
+      }
+    ],
+    "remedies": []
+  },
+  "changes": null,
+  "shown": {
+    "tree": [
+      "feature (app) | has a question for you",
+      "  How long may a token live? | ",
+      "  Checks | 1",
+      "    test | passed"
+    ],
+    "findings": []
+  }
+}
