@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 5, reliability and human input. Built, in review. Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
+**Current phase:** 6, daemon and API. Built, in review. Phase 5 is in review as [pull request 6](https://github.com/Jam3sl1u/Looper/pull/6). Phases 1 to 4 are in `main` (Phases 3 and 4 with [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), `6207282`).
 
 The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a branch and a pull request on top of the one before, so they are merged in order.
 
@@ -83,6 +83,11 @@ The user gave the go-ahead for all remaining phases on 2026-12-31. Each is a bra
 | 2026-12-31 | 5.4 Retries, and going on when a limit is over | see the pull request |
 | 2026-12-31 | 5.5 Recovery from a killed process at C1 to C9 | see the pull request |
 | 2026-12-31 | 5.6 Stale results | see the pull request |
+| 2026-12-31 | Phase 6 technical plan | see the pull request |
+| 2026-12-31 | 6.1 to 6.4 Daemon, authentication, routes, events, client package | see the pull request |
+| 2026-12-31 | 6.5 Apply, patch, discard, cleanup | see the pull request |
+| 2026-12-31 | 6.6 Every command through the daemon | see the pull request |
+| 2026-12-31 | 6.7 launchd and systemd service | see the pull request |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -185,6 +190,19 @@ Changes to the design are listed in [the plan](plans/PHASE_5.md#changes-to-the-d
 - A user who merges the result by hand moves the source branch. That looked stale, and now completes the job.
 - `reviewloop resume` is now `reviewloop jobs resume`, as in the build plan.
 
+## Phase 6 results
+
+| Check | Result |
+|---|---|
+| All earlier end-to-end tests | Passed through the daemon and its API |
+| S11, S16 | Passed with real Git: apply, a moved branch, uncommitted changes, conflicts, another target |
+| C10 | An apply that is interrupted before or after the branch moved is sorted out at the next start |
+| S14 for the API | A wrong token, host or origin is refused, also with the right token for the last two |
+| Closing the terminal | Tried by hand on Linux with the built program: the daemon went on in a session of its own |
+| Service | The systemd unit passes `systemd-analyze verify`. **Neither service was installed on a real machine yet** |
+
+Changes to the design are listed in [the plan](plans/PHASE_6.md#changes-to-the-design).
+
 ## User decisions
 
 | Date | Decision |
@@ -205,7 +223,6 @@ Changes to the design are listed in [the plan](plans/PHASE_5.md#changes-to-the-d
 - R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
-- Files left in `artifacts/tmp` by a crash are not removed yet (Phase 6, with cleanup)
 - Built-in configuration is read from the checkout; a packed install needs its own path (Phase 10)
 
 ## Next

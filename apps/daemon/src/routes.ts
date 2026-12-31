@@ -34,7 +34,9 @@ export function addRoutes(
   app.get('/health', () => ({ status: 'ok' }));
   app.get('/providers/health', () => runtime.doctor(signal));
   app.post('/daemon/shutdown', (_, reply) => {
-    void reply.code(202).send({ status: 'stopping' }).then(stop, stop);
+    // After the answer has left.
+    reply.raw.once('finish', stop);
+    return reply.code(202).send({ status: 'stopping' });
   });
 
   app.post('/jobs', async (request, reply) => {

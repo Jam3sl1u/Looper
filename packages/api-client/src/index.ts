@@ -183,6 +183,7 @@ export function createClient({ client, locate }: ClientOptions) {
       onLost?: () => Promise<unknown>,
     ): AsyncGenerator<StreamItem> {
       const path = from.jobId === undefined ? '/events' : job(from.jobId, '/events');
+      const isAborted = (): boolean => signal.aborted;
       let last = from.after === undefined ? undefined : String(from.after);
       while (!signal.aborted) {
         try {
@@ -200,9 +201,8 @@ export function createClient({ client, locate }: ClientOptions) {
           if (error instanceof ApiFailure) throw error;
           // Else the connection broke, or the daemon starts again.
         }
-        if (signal.aborted) return;
         await pause(RECONNECT_MS, signal);
-        await onLost?.();
+        if (!isAborted()) await onLost?.();
       }
     },
   };

@@ -24,6 +24,7 @@ A local engine that has one AI provider review a Git branch, another plan and ma
 | [Phase 3 plan](docs/plans/PHASE_3.md) | Detailed plan for the real providers |
 | [Phase 4 plan](docs/plans/PHASE_4.md) | Detailed plan for Git, checks and the first real run |
 | [Phase 5 plan](docs/plans/PHASE_5.md) | Detailed plan for questions, approvals, limits and recovery |
+| [Phase 6 plan](docs/plans/PHASE_6.md) | Detailed plan for the daemon, its API and applying results |
 | [Roadmap](docs/ROADMAP.md) | Milestones and definition of done |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
@@ -53,7 +54,7 @@ Then review a branch. **This uses your Codex and Claude plans** and sends code t
 pnpm reviewloop start --repo /path/to/repository --source my-branch --base main
 ```
 
-The result is a branch `reviewloop/job-…` in your repository. Nothing is merged or pushed. Ctrl-C stops cleanly and prints the command that continues.
+The review runs in the background, so you can close the terminal. Ctrl-C only stops watching. The result is a branch `reviewloop/job-…` in your repository. Nothing is merged until you say so, and nothing is ever pushed.
 
 When a job needs you, it shows a desktop notification and says which command to use:
 
@@ -62,8 +63,15 @@ When a job needs you, it shows a desktop notification and says which command to 
 | `jobs list`, `jobs status <job>` | What there is, and what to do next |
 | `jobs questions <job>`, `jobs answer <job> <question>` | Questions of the models |
 | `jobs approve <job> <approval>`, `jobs deny …` | A change outside the plan, or a check that already failed before |
+| `jobs follow <job>`, `jobs pause <job>` | Watch it, or stop it for now |
 | `jobs resume <job>` | Go on. Takes advice for the model, or a higher limit |
-| `jobs accept <job>`, `jobs cancel <job>` | Close a job |
+| `jobs findings <job>`, `jobs diff <job>` | What was found and changed |
+| `jobs apply <job>` | Move your branch to the result. Refused if you have uncommitted changes there |
+| `jobs patch <job> --output <file>` | The result as a patch |
+| `jobs accept <job>`, `jobs cancel <job>` | Close a job without applying it |
+| `jobs discard <job>`, `cleanup` | Remove what finished jobs left behind |
+| `daemon stop`, `daemon status` | The background process |
+| `daemon install` | Start it when you log in |
 
 A repository can propose setup and check commands in `.reviewloop.yaml`. `start` asks once for each before it runs.
 
@@ -89,7 +97,9 @@ pnpm check
 
 | Path | Contents |
 |---|---|
-| `apps/cli` | The `reviewloop` command: `doctor`, `start` and `jobs` |
+| `apps/cli` | The `reviewloop` command |
+| `apps/daemon` | The background process: runs the engine, serves the local API |
+| `packages/api-client` | Client for that API, for Node.js and browsers |
 | `packages/contracts` | Shared schemas and types |
 | `packages/config` | Loads and merges configuration, applies trust rules |
 | `packages/core` | The engine: states, rules, readiness gate, stages, scheduler |
@@ -103,7 +113,7 @@ pnpm check
 | `packages/provider-fake` | Scripted agents for tests |
 | `config/` | Built-in defaults and profiles |
 | `prompts/` | Built-in prompts, one per role |
-| `tests/engine`, `tests/e2e` | Stages, commands, recovery, and whole jobs |
+| `tests/engine`, `tests/api`, `tests/e2e` | Stages, commands, recovery, the local API, and whole jobs |
 | `tests/contract` | Real provider programs against a local server (`pnpm test:contract`) |
 | `tests/live` | Small runs with your own logins (`pnpm test:live`). Uses your plan, asks first |
 | `tests/support` | Simulated agents, Git and checks, clock and IDs for tests |

@@ -47,6 +47,8 @@ One program: `reviewloop daemon run` is the daemon. `reviewloop start` starts it
 | A slow client is not disconnected. The daemon reads on when the client has taken what was sent | Nothing piles up in memory, so there is nothing to protect |
 | `POST /jobs` answers `NOT_ACCEPTED` with what the user must agree to. The client asks and sends it again with the answer | The same for every client |
 | No `POST /profiles` and no OpenAPI document | Profiles are files. The Kotlin client is a page of code, checked against recorded answers |
+| No `config validate` and no `prompts preview` | `doctor` checks the configuration, and the log of a stage shows what was said |
+| `GET /jobs` has no filters | A client has all jobs of one person in a page or two |
 | Ctrl-C while following leaves the review running | It runs in the daemon now. `jobs pause` stops it |
 
 ## Tests

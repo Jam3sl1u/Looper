@@ -51,7 +51,7 @@ flowchart TB
     Val --> CK
 ```
 
-Until Phase 6 the CLI hosts the engine in its own process, holding the same single-instance lock the daemon will use. The engine is a library either way.
+The daemon hosts the engine and holds the single-instance lock. The engine itself is a library.
 
 ## Packages
 
@@ -73,7 +73,7 @@ Splits exist only where a dependency rule needs enforcing.
 | `packages/runtime` | Composition root: wires adapters to the engine | all of the above |
 | `packages/api-client` | Typed HTTP and SSE client | `contracts` |
 | `apps/daemon` | Fastify server, lifecycle, auth | `runtime`, `contracts` |
-| `apps/cli` | Commands and output | `api-client`, `contracts`; `runtime` until Phase 6 |
+| `apps/cli` | Commands and output | `api-client`, `contracts`; `daemon` to run it, `runtime` for `doctor`, which needs no daemon |
 | `apps/vscode-extension` | VS Code and Cursor client | `api-client`, `contracts` |
 | `apps/dashboard` | Web client | `api-client`, `contracts` |
 | `apps/jetbrains-plugin` | Kotlin client, generated from the OpenAPI document | none (Gradle build) |
@@ -141,7 +141,7 @@ Worktrees live outside the user's repository so editors, watchers and globs ther
 ### Installation
 
 1. Phase 4 to 5: `pnpm install && pnpm build`, run the CLI from the checkout.
-2. Phase 6: `reviewloop daemon install` registers the launchd or systemd user service. `daemon start` also works without a service.
+2. `reviewloop daemon install` registers the launchd or systemd user service. Without it, the first command starts the daemon, which goes on when the terminal closes.
 3. Phase 10: a packed tarball for `npm install -g`. Marketplace and registry publishing stay out of scope.
 
 Upgrade: stop the daemon, back up the database, migrate, start. A binary older than the database schema refuses to start.

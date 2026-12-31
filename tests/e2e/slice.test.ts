@@ -103,12 +103,13 @@ describe.skipIf(!canRunChecks)('reviewloop jobs resume', () => {
 
   it('is not needed after Ctrl-C, because the review runs in the background', async () => {
     const controller = new AbortController();
+    const gone = Promise.withResolvers<undefined>();
     const slice = makeSlice({
       files: { 'src/app.ts': 'BUG leak\n' },
       agents: {
         planning: () => {
           controller.abort();
-          return undefined;
+          return gone.promise;
         },
       },
     });
@@ -117,6 +118,7 @@ describe.skipIf(!canRunChecks)('reviewloop jobs resume', () => {
     expect(left.code).toBe(4);
     expect(left.stderr).toContain('goes on in the background');
     const id = /reviewloop jobs pause (job_\w+)/.exec(left.stderr)?.[1] ?? '';
+    gone.resolve(undefined);
     const { code, stdout } = await slice.run(['jobs', 'follow', id, '--json']);
     expect(code).toBe(0);
     const lines = stdout

@@ -4,9 +4,9 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
-import { makeTmpRepo } from '../../../tests/support/tmp-repo.js';
-import { startDaemon } from '../src/index.js';
+import { makeTmpDir } from '../support/tmp-dir.js';
+import { makeTmpRepo } from '../support/tmp-repo.js';
+import { startDaemon } from '@reviewloop/daemon';
 
 async function setup(home = makeTmpDir()) {
   const env = { PATH: process.env['PATH'], HOME: home, REVIEWLOOP_NO_PROVIDERS: '1' };
@@ -67,7 +67,7 @@ describe('the daemon', () => {
     const { client, daemon } = await setup();
     const controller = new AbortController();
     const reading = (async () => {
-      for await (const _ of client.follow({}, controller.signal)) void _;
+      for await (const item of client.follow({}, controller.signal)) expect(item).toBeNull();
     })();
     await client.shutdown();
     await daemon.ended;

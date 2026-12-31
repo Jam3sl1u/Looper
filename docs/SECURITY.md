@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: the controls for agents, Git, checks, logs and stored files are built and tested, with scripted agents (Phases 3 to 5). Applying results, the daemon and its API are still design. Phase 10 repeats this review against the finished code.
+Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The dashboard and the editors are still design. Phase 10 repeats this review against the finished code.
 
 ## What we protect
 
@@ -49,7 +49,7 @@ flowchart LR
 | S5 | Tampering with shared Git data or hooks | Git directory read-only in sandboxes; hooks disabled in our calls; ref comparison | `git/metadata-integrity.test.ts` |
 | S6 | Secrets reach a provider | See data exposure and residual risk 1 | `security/redaction.test.ts` |
 | S7 | Unexpected charges | [ADR 0005](decisions/0005-auth-and-billing-guard.md): scrubbed environment, check before each run, stop on overage or model change | `providers/billing-guard.test.ts` |
-| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `daemon/auth.test.ts` |
+| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `daemon/auth.test.ts`, `api/daemon.test.ts` |
 | S9 | Path traversal through the API or reports | Canonical paths, root ownership check, repository-relative paths only | `security/path-policy.test.ts` |
 | S10 | Option or command injection through refs or file names | Argument arrays, `--end-of-options`, resolve to hashes first | `git/ref-injection.test.ts` |
 | S11 | Repository config weakens policy | Read from the base commit; tighten or propose only | `config/trust.test.ts` |
@@ -115,7 +115,7 @@ There is no telemetry. ReviewLoop itself contacts no other service.
 
 An approval is tied to a hash of its exact subject. If the command, path list or failure changes, a new approval is needed. The audit log records actor, time, client and subject. Always requires approval: new commands, network for a command, edits outside the plan, waivers, paid overage, a weaker sandbox, apply and discard.
 
-Never done, with or without approval, in this release: push, merge on a remote, force updates, or changes to the user's index or stash.
+Never done, with or without approval, in this release: push, merge on a remote, force updates, or changes to the user's stash. The user's files and index change only when they apply a result to the branch that is checked out, and only if nothing there is uncommitted.
 
 ## Residual risks
 

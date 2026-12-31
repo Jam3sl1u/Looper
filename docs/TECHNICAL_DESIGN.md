@@ -775,10 +775,10 @@ ReviewLoop-Attempt: att_...
 
 **Apply** (`READY_TO_MERGE` only, explicit confirmation)
 
-1. Take the repository lease. Re-run the gate.
-2. Require the target ref to equal the pinned source commit.
-3. If the target is checked out, require a clean index and working tree, then `merge --ff-only`. If it is not checked out, `update-ref <ref> <new> <expected-old>`.
-4. `--mode cherry-pick` builds the result in a temporary worktree first and stops on any conflict.
+1. Look at the branches again: a moved source or base makes the job `STALE`. Store the operation with the commits before and after.
+2. `fast-forward`: require the target to be at the pinned source commit. It then ends at the reviewed tree.
+3. `cherry-pick`: `merge-tree` puts the change of the result on top of the target as one commit, without a worktree. A conflict stops it.
+4. If the target is checked out, require no uncommitted changes, then `merge --ff-only`. If not, `update-ref <ref> <new> <expected-old>`.
 5. Verify the final tree equals the reviewed tree. Never push.
 
 **Patch export** works in any state with a checkpoint: `git diff --binary <source> <checkpoint>`. Patches from jobs that are not ready are labelled so in the CLI output.
@@ -828,7 +828,7 @@ The example in section 10 of the build plan is the starting schema, with these c
 | `quick` | Sol medium | Sonnet medium | Sonnet medium | Terra medium | off | 2 |
 | `deep` | Sol high | Opus high | Sonnet high | Sol medium | Sol high, always | 5 |
 
-**Prompts.** Lookup order: per-repository user file, global user file, built-in. Template variables use `{{name}}`; an unknown or missing required variable is an error, and values are inserted once, never re-expanded. The final prompt has four labelled parts: the user's or built-in prompt, unchanged; mandatory constraints; the task context; and untrusted material inside random-boundary markers. `reviewloop prompts preview <stage>` prints it.
+**Prompts.** Lookup order: per-repository user file, global user file, built-in. Template variables use `{{name}}`; an unknown or missing required variable is an error, and values are inserted once, never re-expanded. The final prompt has four labelled parts: the user's or built-in prompt, unchanged; mandatory constraints; the task context; and untrusted material inside random-boundary markers. The log of a stage shows what was exchanged.
 
 **Prompts.** Each role has its own file. ReviewLoop looks in `~/.config/reviewloop/repos/<id>/`, then `~/.config/reviewloop/`, then among the built-in files. The text is used unchanged, except for `{{variables}}`, which hold only values set by the engine. `prompts/shared-constraints.md` follows every prompt and cannot be replaced. Text from the repository goes into separate sections between random markers.
 
@@ -840,59 +840,44 @@ Base `/api/v1`, JSON, bearer token on everything except `GET /health`. Lists use
 
 | Method and path | Purpose | Notable errors |
 |---|---|---|
-| `GET /health` | Alive. Unauthenticated callers see only `{status}` | |
-| `GET /providers/health` | Login mode, models, capabilities | |
-| `GET /profiles` | List profiles | |
-| `POST /profiles` | Create or replace a custom profile | 422 `CAPABILITY_MISSING` |
-| `POST /jobs` | Start: `repoPath`, `source`, `base`, `profile`, `overrides`, `supersedes` | 409 `REPOSITORY_BUSY`, 422 `INVALID_REF` |
-| `GET /jobs` | Filter by `state`, `repositoryId` | |
-| `GET /jobs/:jobId` | Summary with `version` and `lastSeq` | 404 |
-| `POST /jobs/:jobId/pause` | Pause | 409 `ILLEGAL_TRANSITION` |
-| `POST /jobs/:jobId/resume` | Resume, with a `remedy` when blocked | 409 `REMEDY_REQUIRED` |
-| `POST /jobs/:jobId/cancel` | Cancel | 409 |
-| `GET /jobs/:jobId/iterations` | Iterations with attempts, plans, reports, checks, checkpoints | |
-| `GET /jobs/:jobId/findings` | Findings, history and links | |
-| `GET /jobs/:jobId/diff` | `?scope=full\|iteration&iteration=` | |
-| `GET /jobs/:jobId/logs` | Redacted log ranges by attempt | 416 |
-| `GET /jobs/:jobId/events` | SSE stream | |
-| `GET /jobs/:jobId/questions` | Open and answered | |
+| `GET /health` | `{status}`. The only route without a token | |
+| `GET /providers/health` | What `doctor` says | |
+| `POST /daemon/shutdown` | Clean stop | |
+| `POST /jobs` | Start: `repoPath`, `source`, `base`, `profile`, `maxIterations`, `supersedes`, `accept`, `decline` | 409 `NOT_ACCEPTED` with the notice to show, 422 `INVALID_REF` |
+| `GET /jobs` | Summaries, newest first | |
+| `GET /jobs/:jobId` | Everything about a job: findings, checks, questions, approvals, remedies, `lastSeq` | 404 |
+| `GET /jobs/:jobId/history` | Attempts, and the hashes of their logs | |
+| `GET /jobs/:jobId/logs/:sha256` | One log, redacted. Only of this job | 404 |
+| `GET /jobs/:jobId/changes`, `…/patch` | Changed files, or a patch. `?iteration=` for one round | 409 `NO_CHECKPOINT` |
+| `GET /jobs/:jobId/file?commit=&path=` | A text file at a commit of this job, for a diff view | 404 |
+| `POST /jobs/:jobId/pause`, `resume`, `cancel` | `resume` takes a `remedy` when blocked | 409 `ILLEGAL_TRANSITION` |
 | `POST /jobs/:jobId/questions/:questionId/answer` | `choiceId` or `text` | 409 `ALREADY_ANSWERED` |
-| `GET /jobs/:jobId/patch` | Patch with readiness label | 409 `NO_CHECKPOINT` |
-| `POST /jobs/:jobId/apply` | `mode`, `targetRef`, `expectedTargetCommit`, `confirm: true` | 409 `STALE`, `TARGET_MOVED`, `WORKSPACE_DIRTY`, `CONFLICT` |
+| `POST /jobs/:jobId/approvals/:approvalId` | `decision`, `subjectHash`, `reason` | 409 `SUBJECT_CHANGED` |
+| `POST /jobs/:jobId/apply` | `mode`, `targetRef`, `expectedTargetCommit`, `confirm: true` | 409 `TARGET_MOVED`, `WORKSPACE_DIRTY`, `CONFLICT` |
+| `POST /jobs/:jobId/accept` | Finish without applying | 409 |
+| `POST /jobs/:jobId/discard` | Remove worktree and branch, `confirm: true` | 409 `AMBIGUOUS_STATE` |
+| `GET /events`, `GET /jobs/:jobId/events` | Event stream, of all jobs or one | |
 
-Added to the build plan's list:
-
-| Method and path | Purpose |
-|---|---|
-| `GET /events` | SSE for all jobs, for status bars |
-| `GET /jobs/:jobId/approvals` | Pending and decided approvals |
-| `POST /jobs/:jobId/approvals/:approvalId` | `decision`, `subjectHash`, `reason` |
-| `POST /jobs/:jobId/accept` | Finish without applying |
-| `POST /jobs/:jobId/discard` | Remove worktree and branch, `confirm: true` |
-| `POST /daemon/shutdown` | Graceful stop |
-
-- State-changing calls take `Idempotency-Key`, and `If-Match` with the job version where a stale view matters.
-- Errors use `ApiError`. Codes: 400 malformed, 401, 403 host or origin, 404, 409 state conflict, 413, 422 semantic, 429, 500 with a request ID and no internals.
+- Errors use `ApiError`. Codes: 400 malformed, 401, 403 host or origin, 404, 409 state conflict, 413, 422 cannot be done, 500 with a request ID and no internals.
 - `repoPath` must be absolute. It is canonicalized and must be a Git root owned by the current user.
-- The OpenAPI document is generated from the Zod schemas and is the source for the Kotlin client.
+- A changed subject, a moved branch or another state refuses a request, so there is no `Idempotency-Key` and no `If-Match`.
 
 ### Event stream
 
 - Each message has `id: <seq>`. Clients reconnect with `Last-Event-ID`.
 - To start: read `GET /jobs/:id`, note `lastSeq`, connect with it. No gap and no duplicate state.
-- If the requested position has been pruned, the server sends `event: reset` and the client reloads the snapshot.
-- Comment heartbeat every 15 seconds. A client more than 1,000 events or 1 MB behind is disconnected and can replay from the database.
-- High-volume agent output is sent as coalesced progress events, at most 5 per second per job.
+- Events are never deleted. A position that does not exist comes from another database: the server sends `event: reset` and the client reloads everything.
+- Comment heartbeat every 15 seconds. Events are read from the database as fast as the client takes them, so a slow client costs no memory.
 
 ## 16. CLI
 
-Commands are those in section 1 of the build plan, plus: `daemon stop|status|install|uninstall`, `jobs approve`, `jobs accept`, `jobs discard`, `jobs findings`, `prompts preview`, `config validate`, `cleanup`.
+Commands are those in section 1 of the build plan, plus: `daemon stop|status|install|uninstall`, `jobs approve|deny`, `jobs accept`, `jobs discard`, `jobs findings`, `cleanup`. Every command starts the daemon if it is needed.
 
 `--json` prints one document (or one per line for `follow`) on stdout. Everything else goes to stderr.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success. For `follow` and `start --wait`: ready or completed |
+| 0 | Success. For `follow` and `start`: ready or completed |
 | 1 | Unexpected error |
 | 2 | Usage error |
 | 3 | Daemon unreachable |
