@@ -40,6 +40,7 @@ export function makeSlice({
   const configDir = join(home, '.config/reviewloop');
   mkdirSync(configDir, { recursive: true });
   writeFileSync(join(configDir, 'config.yaml'), `version: 1\n${settings}\n`);
+  const notifications: string[] = [];
   const provider = createFakeProvider({ script: goodAgents(agents) });
 
   async function run(args: readonly string[], change: Partial<CommandContext> = {}) {
@@ -52,6 +53,10 @@ export function makeSlice({
       stdout: (text) => (out.stdout += text),
       stderr: (text) => (out.stderr += text),
       providers: { codex: provider, claude: provider },
+      notify: ({ text }) => {
+        notifications.push(text);
+        return Promise.resolve();
+      },
       ...change,
     });
     return { code, ...out };
@@ -61,6 +66,8 @@ export function makeSlice({
     home,
     configDir,
     provider,
+    /** What would have appeared on the desktop. */
+    notifications,
     run,
     /** Starts a job with everything accepted, and returns its report. */
     async start(...args: string[]) {

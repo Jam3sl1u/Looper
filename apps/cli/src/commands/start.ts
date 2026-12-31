@@ -1,13 +1,8 @@
-import {
-  type JobReport,
-  type Notice,
-  openRuntime,
-  type Runtime,
-  type StartedJob,
-} from '@reviewloop/runtime';
+import { type JobReport, type Notice, type Runtime, type StartedJob } from '@reviewloop/runtime';
 import { resolve } from 'node:path';
 import type { CommandContext } from '../context.js';
 import { plain, toJson } from '../text.js';
+import { withRuntime } from '../with-runtime.js';
 import { exitCodeOf, formatJob } from './job.js';
 
 export interface StartOptions {
@@ -19,28 +14,51 @@ export interface StartOptions {
   readonly supersedes: string | undefined;
   readonly acceptDataNotice: boolean;
   readonly acceptNoChecks: boolean;
+  /** Hashes of proposed commands. */
+  readonly acceptCommands: readonly string[];
   readonly json: boolean;
 }
 
 const MAX_LISTED = 5;
 
-const NOTICES: Readonly<Record<Notice, { flag: string; text: (path: string) => string }>> = {
-  DATA: {
-    flag: '--accept-data-notice',
-    text: (path) => `Code of ${path} will be sent to OpenAI and Anthropic.
+interface NoticeText {
+  readonly text: string;
+  readonly flag: string;
+  readonly question: string;
+}
+
+/** What the user has to know before they agree, and how to agree without a terminal. */
+function noticeText(notice: Notice, path: string): NoticeText {
+  if (notice.kind === 'DATA') {
+    return {
+      flag: '--accept-data-notice',
+      question: 'Type "yes" to accept: ',
+      text: `Code of ${path} will be sent to OpenAI and Anthropic.
 - Their programs run here with your logins, and may read and send any file of the repository.
 - The terms of your accounts with them apply. ReviewLoop is made for personal use.
 - You need the right to share this code with them.
 - ReviewLoop removes known kinds of secrets from its logs, but cannot find all of them.
 `,
-  },
-  NO_CHECKS: {
-    flag: '--accept-no-checks',
-    text: (path) => `No required check is configured for ${path}.
+    };
+  }
+  if (notice.kind === 'NO_CHECKS') {
+    return {
+      flag: '--accept-no-checks',
+      question: 'Type "yes" to accept: ',
+      text: `No required check is configured for ${path}.
 Without tests or a build, nothing but the opinion of the models says that a fix works.
 `,
-  },
-};
+    };
+  }
+  return {
+    flag: `--accept-command ${notice.hash}`,
+    question: 'Type "yes" to run it in every review of this repository: ',
+    text: `The repository proposes the ${notice.purpose} "${plain(notice.name)}":
+  ${plain(JSON.stringify(notice.argv))}
+It would run in the sandbox, without network.
+`,
+  };
+}
 
 function describeStart(job: StartedJob): string {
   const { uncommittedFiles, secretFiles, proposals, ignoredSettings, repositoryConfigPath } = job;
@@ -67,7 +85,7 @@ function describeStart(job: StartedJob): string {
 }
 
 /** Works on a job, shows its progress, and prints how it ended. */
-async function follow(
+export async function follow(
   runtime: Runtime,
   jobId: string,
   { signal, stdout, stderr }: CommandContext,
@@ -82,21 +100,12 @@ async function follow(
   return exitCodeOf(job);
 }
 
-async function withRuntime(
-  { env, home, providers }: CommandContext,
-  use: (runtime: Runtime) => Promise<number>,
-): Promise<number> {
-  const runtime = openRuntime({ env, home, ...(providers && { providers }) });
-  try {
-    return await use(runtime);
-  } finally {
-    await runtime.close();
-  }
-}
-
 export function start(context: CommandContext, options: StartOptions): Promise<number> {
   const { stderr, ask, cwd } = context;
-  const accepted = { DATA: options.acceptDataNotice, NO_CHECKS: options.acceptNoChecks };
+  const isAccepted = (notice: Notice): boolean => {
+    if (notice.kind === 'COMMAND') return options.acceptCommands.includes(notice.hash);
+    return notice.kind === 'DATA' ? options.acceptDataNotice : options.acceptNoChecks;
+  };
   return withRuntime(context, async (runtime) => {
     const job = await runtime.start({
       path: resolve(cwd, options.repo ?? '.'),
@@ -106,25 +115,15 @@ export function start(context: CommandContext, options: StartOptions): Promise<n
       maxIterations: options.maxIterations,
       supersedes: options.supersedes,
       async accept(notice, path) {
-        const { flag, text } = NOTICES[notice];
-        if (accepted[notice]) return true;
-        stderr(`${text(plain(path))}\n`);
-        if (ask) return (await ask('Type "yes" to accept: ')).trim().toLowerCase() === 'yes';
+        if (isAccepted(notice)) return true;
+        const { flag, text, question } = noticeText(notice, plain(path));
+        stderr(`${text}\n`);
+        if (ask) return (await ask(question)).trim().toLowerCase() === 'yes';
         stderr(`To accept this once for this repository, add ${flag}\n`);
         return false;
       },
     });
     stderr(describeStart(job));
     return follow(runtime, job.jobId, context, options.json);
-  });
-}
-
-export function resume(
-  context: CommandContext,
-  { jobId, json }: { readonly jobId: string; readonly json: boolean },
-): Promise<number> {
-  return withRuntime(context, (runtime) => {
-    runtime.resume(jobId);
-    return follow(runtime, jobId, context, json);
   });
 }

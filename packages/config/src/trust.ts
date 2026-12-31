@@ -10,6 +10,42 @@ export interface CommandProposal {
   readonly required: boolean;
 }
 
+/**
+ * Adds the proposed commands that the user approved to the settings. They get no network and no
+ * variables, because a repository cannot even ask for those.
+ */
+export function adoptCommands<T extends Pick<Tightened, 'config' | 'proposals'>>(
+  resolved: T,
+  isApproved: (proposal: CommandProposal) => boolean,
+): T {
+  const approved = resolved.proposals.filter(isApproved);
+  const command = ({ name, argv, timeout, required }: CommandProposal) => ({
+    name,
+    argv: [...argv],
+    shell: false,
+    network: false,
+    env: [],
+    timeout,
+    required,
+  });
+  const { setup, checks } = resolved.config;
+  return {
+    ...resolved,
+    config: {
+      ...resolved.config,
+      setup: [
+        ...setup,
+        ...approved
+          .filter((p) => p.kind === 'setup')
+          .map(command)
+          .map(({ required, ...rest }) => rest),
+      ],
+      checks: [...checks, ...approved.filter((p) => p.kind === 'check').map(command)],
+    },
+    proposals: resolved.proposals.filter((p) => !approved.includes(p)),
+  };
+}
+
 /** Something the repository file asked for that was not applied. */
 export interface ConfigNotice {
   readonly code: 'LOOSER_IGNORED' | 'DIFFERENT_COMMAND_IGNORED' | 'UNKNOWN_COMMAND_IGNORED';
@@ -18,8 +54,8 @@ export interface ConfigNotice {
 
 export interface Tightened {
   readonly config: EffectiveConfig;
-  readonly proposals: CommandProposal[];
-  readonly notices: ConfigNotice[];
+  readonly proposals: readonly CommandProposal[];
+  readonly notices: readonly ConfigNotice[];
 }
 
 const sameArgv = (a: readonly string[], b: readonly string[]): boolean =>

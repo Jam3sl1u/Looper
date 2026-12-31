@@ -43,7 +43,6 @@ export const Remedy = z.discriminatedUnion('kind', [
     effort: Effort,
   }),
   z.strictObject({ kind: z.literal('ALLOW_OVERAGE') }),
-  z.strictObject({ kind: z.literal('KEEP_PARTIAL_WORK') }),
   z.strictObject({ kind: z.literal('DISCARD_PARTIAL_WORK') }),
 ]);
 export type Remedy = z.infer<typeof Remedy>;

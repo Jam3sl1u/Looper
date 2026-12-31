@@ -12,4 +12,6 @@ export interface CommandContext {
   readonly ask?: (question: string) => Promise<string>;
   /** Stand-ins for the real providers. Only tests set it. */
   readonly providers?: RuntimeOptions['providers'];
+  readonly notify?: RuntimeOptions['notify'];
+  readonly wrap?: RuntimeOptions['wrap'];
 }

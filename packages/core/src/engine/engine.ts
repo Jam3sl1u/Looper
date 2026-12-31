@@ -6,7 +6,7 @@ import { allowOverage } from './approvals.js';
 import { applyCommand, applyEvent } from './commit.js';
 import { loadFindings, saveFindingChanges } from './findings.js';
 import { isDisputeQuestion, openBlocking } from './questions.js';
-import { refsMoved } from './stages/final.js';
+import { refsMoved } from './freshness.js';
 import { STAGE_HANDLERS } from './stages/index.js';
 import { createScheduler, type RunOptions } from './scheduler.js';
 import { type EngineDeps, EngineError, type StageHandlers } from './types.js';
@@ -35,6 +35,12 @@ export interface AnswerRequest {
   readonly choiceId?: string | null;
   readonly text?: string | null;
 }
+export interface DecisionRequest {
+  readonly decision: 'GRANT' | 'DENY';
+  /** Of what the user saw. */
+  readonly subjectHash: string;
+  readonly reason?: string | null;
+}
 export interface Actor {
   readonly actor: string;
   readonly client: ClientKind;
@@ -44,20 +50,28 @@ export interface Engine {
   /** Creates a job. Refuses if the user has not accepted that code is sent to the providers. */
   start(request: NewJobRequest): JobRecord;
   /** Stops the work on a job. What an agent has not reported yet is lost. */
-  pause(jobId: string): JobRecord;
+  pause(jobId: string, by?: Actor): JobRecord;
   /**
    * Lets a paused, rate limited or blocked job go on where it stopped. A blocked one needs the
    * remedy for its reason.
    */
   resume(jobId: string, remedy?: Remedy, by?: Actor): JobRecord;
-  cancel(jobId: string): JobRecord;
+  cancel(jobId: string, by?: Actor): JobRecord;
   /** The job goes on once every blocking question has an answer. */
   answer(questionId: string, answer: AnswerRequest, by: Actor): JobRecord;
   /** Ends a ready job. If a branch moved meanwhile, the job becomes STALE instead. */
-  accept(jobId: string): Promise<JobRecord>;
+  accept(jobId: string, by?: Actor): Promise<JobRecord>;
+  /**
+   * Allows or refuses what the job waits for. A refused job is blocked, and trying again does
+   * without it.
+   */
+  decide(approvalId: string, request: DecisionRequest, by: Actor): JobRecord;
   /** Works on jobs until the signal is aborted. Rejects if the engine itself fails. */
   run(signal: AbortSignal, options?: RunOptions): Promise<void>;
 }
+
+/** Whoever can use this data directory. */
+const LOCAL_USER: Actor = { actor: 'user', client: 'cli' };
 
 export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Engine {
   const { store, clock, ids } = deps;
@@ -77,14 +91,28 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
     }
   }
 
+  function audit(by: Actor, action: string, subject: string, detail: object = {}): void {
+    const { actor, client } = by;
+    store.audit.append({
+      actor,
+      action,
+      subject,
+      detail: { client, ...detail },
+      at: clock.now(),
+    });
+  }
+
   /** A change of the user. It ends whatever the job is doing now. */
   function command(
     jobId: string,
     event: MachineEvent,
+    by: Actor = LOCAL_USER,
     record?: (job: JobRecord) => void,
   ): JobRecord {
     const job = store.tx(() => {
       const changed = applyCommand(deps, find(jobId), event);
+      const { type, ...detail } = event;
+      audit(by, type, jobId, detail);
       record?.(changed);
       return changed;
     });
@@ -94,13 +122,13 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
   }
 
   return {
-    pause: (jobId) => command(jobId, { type: 'PAUSE_REQUESTED' }),
-    cancel: (jobId) => command(jobId, { type: 'CANCEL_REQUESTED' }),
+    pause: (jobId, by) => command(jobId, { type: 'PAUSE_REQUESTED' }, by),
+    cancel: (jobId, by) => command(jobId, { type: 'CANCEL_REQUESTED' }, by),
     resume(jobId, remedy, by) {
       if (find(jobId).state !== 'BLOCKED') {
         if (remedy)
           throw new EngineError('REMEDY_UNSUPPORTED', 'only a blocked job takes a remedy');
-        return command(jobId, { type: 'RESUME_REQUESTED' });
+        return command(jobId, { type: 'RESUME_REQUESTED' }, by);
       }
       if (!remedy) throw new EngineError('REMEDY_REQUIRED', 'say how the problem was solved');
       if (remedy.kind === 'CHANGE_MODEL') {
@@ -109,10 +137,7 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
           'a job keeps its models: change the configuration and start a new job',
         );
       }
-      if (remedy.kind === 'KEEP_PARTIAL_WORK' || remedy.kind === 'DISCARD_PARTIAL_WORK') {
-        throw new EngineError('REMEDY_UNSUPPORTED', `${remedy.kind} is not available yet`);
-      }
-      return command(jobId, { type: 'REMEDY_APPLIED', remedy }, (job) => {
+      return command(jobId, { type: 'REMEDY_APPLIED', remedy }, by, (job) => {
         if (remedy.kind === 'ALLOW_OVERAGE') allowOverage(deps, job, by?.actor ?? 'user');
       });
     },
@@ -162,6 +187,7 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
           payload: { questionId: question.id, ...by },
           at: now,
         });
+        audit(by, 'QUESTION_ANSWERED', question.id, { jobId: current.id });
         const open = openBlocking(store.questions.listByJob(current.id)).length;
         return current.state === 'AWAITING_HUMAN_INPUT' && open === 0
           ? applyEvent(deps, current, { type: 'QUESTIONS_ANSWERED', openBlockingQuestions: 0 })
@@ -170,13 +196,53 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
       scheduler.wake();
       return job;
     },
-    async accept(jobId) {
+    decide(approvalId, { decision, subjectHash, reason }, by) {
+      const job = store.tx(() => {
+        const approval = store.approvals.get(approvalId);
+        if (!approval?.jobId) {
+          throw new EngineError('NOT_FOUND', `there is no approval ${approvalId}`);
+        }
+        const current = find(approval.jobId);
+        if (approval.status !== 'PENDING' || current.state !== 'AWAITING_APPROVAL') {
+          throw new EngineError('ALREADY_DECIDED', 'the job does not wait for this approval');
+        }
+        if (approval.subjectHash !== subjectHash) {
+          throw new EngineError('SUBJECT_CHANGED', 'this is not what was shown. Look at it again');
+        }
+        const isGrant = decision === 'GRANT';
+        if (isGrant && approval.kind === 'WAIVER' && !reason?.trim()) {
+          throw new EngineError('REASON_REQUIRED', 'say why the failing check is acceptable');
+        }
+        store.approvals.decide(approval.id, {
+          status: isGrant ? 'GRANTED' : 'DENIED',
+          actor: by.actor,
+          at: clock.now(),
+        });
+        const { kind, subject } = approval;
+        audit(by, isGrant ? 'APPROVAL_GRANTED' : 'APPROVAL_DENIED', approval.id, {
+          jobId: current.id,
+          kind,
+          subject,
+          reason: reason ?? null,
+        });
+        return applyEvent(
+          deps,
+          current,
+          isGrant
+            ? { type: 'APPROVAL_GRANTED', subjectUnchanged: true }
+            : { type: 'APPROVAL_DENIED' },
+        );
+      });
+      scheduler.wake();
+      return job;
+    },
+    async accept(jobId, by) {
       const job = find(jobId);
       if (job.state !== 'READY_TO_MERGE') {
         throw new EngineError('ILLEGAL_TRANSITION', `a job in state ${job.state} is not ready`);
       }
       const moved = await refsMoved(deps, job);
-      return command(jobId, { type: moved ? 'REFS_MOVED' : 'RESULT_ACCEPTED' });
+      return command(jobId, { type: moved ? 'REFS_MOVED' : 'RESULT_ACCEPTED' }, by);
     },
     start({ repositoryId, sourceRef, baseRef, config, supersedesJobId }) {
       const { config: settings, prompts } = parse(config.json);

@@ -45,9 +45,9 @@ describe('a report', () => {
     ['BLOCKED', 4, '--supersedes job_1'],
     ['FAILED', 6, '--supersedes job_1'],
     ['CANCELLED', 6, '--supersedes job_1'],
-    ['PAUSED', 4, 'reviewloop resume job_1'],
-    ['PLANNING', 4, 'reviewloop resume job_1'],
-    ['AWAITING_HUMAN_INPUT', 4, 'cannot take answers'],
+    ['PAUSED', 4, 'reviewloop jobs resume job_1'],
+    ['PLANNING', 4, 'reviewloop jobs resume job_1'],
+    ['AWAITING_HUMAN_INPUT', 4, 'reviewloop jobs answer job_1'],
   ])('of a job in state %s has code %i and says what to do', (state, code, step) => {
     expect(exitCodeOf({ state })).toBe(code);
     expect(formatJob(job({ state }))).toContain(step);
@@ -55,13 +55,17 @@ describe('a report', () => {
 
   it('says when to try again', () => {
     const text = formatJob(job({ state: 'RATE_LIMITED', retryAt: 0 }));
-    expect(text).toContain('after 1970-01-01T00:00:00.000Z: reviewloop resume job_1');
+    expect(text).toContain('after 1970-01-01T00:00:00.000Z: reviewloop jobs resume job_1');
   });
 
   it('says what needs an approval', () => {
-    const approvals = [{ id: 'apr_1', kind: 'WAIVER' }] as const;
+    const approvals = [
+      { id: 'apr_1', kind: 'WAIVER', subject: { checkName: 'te\nst' }, subjectHash: 'h' },
+    ] as const;
     const text = formatJob(job({ state: 'AWAITING_APPROVAL', approvals }));
-    expect(text).toContain('Needs your approval\n  To accept that a required check fails\n');
+    expect(text).toContain(
+      'Needs your approval\n  apr_1  To accept that a required check fails\n    checkName: te st\n',
+    );
   });
 
   it('says that nothing was changed', () => {

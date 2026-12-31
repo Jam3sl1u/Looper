@@ -50,7 +50,10 @@ export type EngineErrorCode =
   | 'REMEDY_REQUIRED'
   | 'REMEDY_UNSUPPORTED'
   | 'ALREADY_ANSWERED'
-  | 'INVALID_ANSWER';
+  | 'INVALID_ANSWER'
+  | 'ALREADY_DECIDED'
+  | 'SUBJECT_CHANGED'
+  | 'REASON_REQUIRED';
 
 /** A request of the user that cannot be carried out. Nothing was changed. */
 export class EngineError extends Error {

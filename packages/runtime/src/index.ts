@@ -14,7 +14,8 @@ export * from './providers.js';
 export type { JobReport } from './report.js';
 export { type Notice, type StartedJob, StartError, type StartRequest } from './start.js';
 export { ConfigError } from '@reviewloop/config';
-export { EngineError } from '@reviewloop/core';
+export { EngineError, REMEDIES } from '@reviewloop/core';
+export type { Remedy } from '@reviewloop/contracts';
 export { WorkspaceError } from '@reviewloop/core/ports';
 
 /** `runDoctor` for this machine. */

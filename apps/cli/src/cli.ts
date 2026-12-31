@@ -5,9 +5,10 @@ import {
   StartError,
   WorkspaceError,
 } from '@reviewloop/runtime';
-import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { named, parse, parseCount, UsageError } from './args.js';
 import { doctor } from './commands/doctor.js';
-import { resume, start } from './commands/start.js';
+import * as jobs from './commands/jobs.js';
+import { start } from './commands/start.js';
 import type { CommandContext } from './context.js';
 import { plain } from './text.js';
 
@@ -27,10 +28,25 @@ const USAGE = `Usage: reviewloop <command>
       --supersedes <job>      Cancel this job, because the new one replaces it
       --accept-data-notice    Accept that code is sent to OpenAI and Anthropic
       --accept-no-checks      Accept a review without tests or a build
+      --accept-command <hash> Run a command that the repository proposes. start shows the hash
       --json                  Print the result as JSON
 
-  resume <job> [--json]
-      Continue a job that was stopped, paused or rate limited.
+  jobs list                   The newest jobs
+  jobs status <job>           State, findings, checks and what to do next
+  jobs questions <job>        Open questions
+  jobs answer <job> <question> --choice <id> | --answer <text>
+  jobs approve <job> <approval> [--reason <text>] [--subject <hash>]
+      Shows what it is about and asks. Without a terminal, --subject repeats the hash that was shown.
+  jobs deny <job> <approval> [--reason <text>]
+  jobs resume <job> [options]
+      Continue a job that was stopped, paused, rate limited or blocked.
+      --guidance <text>       Try again, with this advice for the model
+      --raise-limit <n>       New value of the limit that stopped it. Minutes, if it is a time
+      --allow-overage         Pay beyond your plan
+      --discard-partial-work  Give up files that nobody can account for. A copy is kept
+  jobs accept <job>           Close a ready job
+  jobs cancel <job>
+      Each of these takes --json.
 
 Exit codes: 0 ready, 1 unexpected error, 2 wrong use, 4 needs you, 5 conflict, 6 failed or
 cancelled, 7 doctor found a problem.
@@ -47,27 +63,74 @@ const START_FLAGS = {
   supersedes: { type: 'string' },
   'accept-data-notice': { type: 'boolean' },
   'accept-no-checks': { type: 'boolean' },
+  'accept-command': { type: 'string', multiple: true },
 } as const;
 
-class UsageError extends Error {}
+const RESUME_FLAGS = {
+  ...JSON_FLAG,
+  guidance: { type: 'string' },
+  'raise-limit': { type: 'string' },
+  'allow-overage': { type: 'boolean' },
+  'discard-partial-work': { type: 'boolean' },
+} as const;
+const ANSWER_FLAGS = {
+  ...JSON_FLAG,
+  choice: { type: 'string' },
+  answer: { type: 'string' },
+} as const;
+const DECIDE_FLAGS = {
+  ...JSON_FLAG,
+  subject: { type: 'string' },
+  reason: { type: 'string' },
+} as const;
 
-function parse<const T extends NonNullable<ParseArgsConfig['options']>>(
-  args: readonly string[],
-  options: T,
-) {
-  try {
-    return parseArgs({ args: [...args], allowPositionals: true, options });
-  } catch (error) {
-    throw new UsageError(error instanceof Error ? error.message : 'wrong arguments');
-  }
-}
+/** Commands that take a job and nothing else. */
+const SIMPLE = new Map([
+  ['status', jobs.status],
+  ['questions', jobs.questions],
+  ['cancel', jobs.cancel],
+  ['accept', jobs.accept],
+]);
 
-function parseCount(text: string | undefined): number | undefined {
-  if (text === undefined) return undefined;
-  if (!/^[1-9]\d{0,3}$/.test(text)) {
-    throw new UsageError('--max-iterations must be a number from 1.');
+function runJobs(args: readonly string[], context: CommandContext): Promise<number> {
+  const [command = '', ...rest] = args;
+  if (command === 'list') {
+    const { values, positionals } = parse(rest, JSON_FLAG);
+    named('jobs list', positionals, []);
+    return jobs.list(context, values.json === true);
   }
-  return Number(text);
+  if (command === 'answer') {
+    const { values, positionals } = parse(rest, ANSWER_FLAGS);
+    const { job, question } = named('jobs answer', positionals, ['job', 'question']);
+    const { choice, answer: text, json } = values;
+    return jobs.answer(context, job, question, { choice, text, json: json === true });
+  }
+  if (command === 'approve' || command === 'deny') {
+    const { values, positionals } = parse(rest, DECIDE_FLAGS);
+    const { job, approval } = named(`jobs ${command}`, positionals, ['job', 'approval']);
+    return jobs.decide(context, job, approval, {
+      decision: command === 'approve' ? 'GRANT' : 'DENY',
+      subject: values.subject,
+      reason: values.reason,
+      json: values.json === true,
+    });
+  }
+  if (command === 'resume') {
+    const { values, positionals } = parse(rest, RESUME_FLAGS);
+    const { job } = named('jobs resume', positionals, ['job']);
+    return jobs.resume(context, job, {
+      guidance: values.guidance,
+      raiseLimit: parseCount('--raise-limit', values['raise-limit']),
+      allowOverage: values['allow-overage'] === true,
+      discardPartialWork: values['discard-partial-work'] === true,
+      json: values.json === true,
+    });
+  }
+  const simple = SIMPLE.get(command);
+  if (!simple) throw new UsageError(`Unknown command: jobs ${command}`.trimEnd());
+  const { values, positionals } = parse(rest, JSON_FLAG);
+  const { job } = named(`jobs ${command}`, positionals, ['job']);
+  return simple(context, job, values.json === true);
 }
 
 function run(command: string | undefined, args: string[], context: CommandContext) {
@@ -84,29 +147,33 @@ function run(command: string | undefined, args: string[], context: CommandContex
       source: values.source,
       base: values.base,
       profile: values.profile,
-      maxIterations: parseCount(values['max-iterations']),
+      maxIterations: parseCount('--max-iterations', values['max-iterations']),
       supersedes: values.supersedes,
       acceptDataNotice: values['accept-data-notice'] === true,
       acceptNoChecks: values['accept-no-checks'] === true,
+      acceptCommands: values['accept-command'] ?? [],
       json: values.json === true,
     });
   }
-  if (command === 'resume') {
-    const { values, positionals } = parse(args, JSON_FLAG);
-    const [jobId, ...rest] = positionals;
-    if (jobId === undefined || rest.length > 0) throw new UsageError('resume takes one job ID.');
-    return resume(context, { jobId, json: values.json === true });
-  }
+  if (command === 'jobs') return runJobs(args, context);
   throw new UsageError(
     command === undefined ? 'A command is missing.' : `Unknown command: ${command}`,
   );
 }
 
+/** The job is not, or no longer, in the state that the command is for. */
+const CONFLICTS: ReadonlySet<string> = new Set([
+  'ILLEGAL_TRANSITION',
+  'ALREADY_ANSWERED',
+  'ALREADY_DECIDED',
+  'SUBJECT_CHANGED',
+]);
+
 /** The exit code of an error that the user can do something about, or null. */
 function exitCodeOfError(error: unknown): number | null {
   if (error instanceof StartError) return error.code === 'NOT_ACCEPTED' ? 4 : 2;
   if (error instanceof RuntimeError) return error.code === 'ALREADY_RUNNING' ? 5 : 2;
-  if (error instanceof EngineError) return error.code === 'ILLEGAL_TRANSITION' ? 5 : 2;
+  if (error instanceof EngineError) return CONFLICTS.has(error.code) ? 5 : 2;
   return error instanceof ConfigError || error instanceof WorkspaceError ? 2 : null;
 }
 

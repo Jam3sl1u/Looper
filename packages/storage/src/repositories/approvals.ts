@@ -11,8 +11,12 @@ export function createApprovalRepository(db: Db): ApprovalRepository {
   );
   const byId = db.prepare('SELECT * FROM approvals WHERE id = ?');
   const byJob = db.prepare('SELECT * FROM approvals WHERE job_id = ? ORDER BY created_at, id');
-  const grant = db.prepare(
-    `UPDATE approvals SET status = 'GRANTED', actor = @actor, decided_at = @at
+  const forRepository = db.prepare(
+    `SELECT 1 FROM approvals WHERE repository_id = ? AND kind = ? AND subject_hash = ?
+       AND status = 'GRANTED' AND job_id IS NULL`,
+  );
+  const decide = db.prepare(
+    `UPDATE approvals SET status = @status, actor = @actor, decided_at = @at
      WHERE id = @id AND status = 'PENDING' RETURNING *`,
   );
   return {
@@ -22,13 +26,15 @@ export function createApprovalRepository(db: Db): ApprovalRepository {
         insert.get({ ...record, subject: JSON.stringify(record.subject) }),
         'approvals',
       ),
-    grant(id, actor, at) {
-      const row = grant.get({ id, actor, at });
+    decide(id, decision) {
+      const row = decide.get({ id, ...decision });
       if (row === undefined) {
         throw new StorageError('VERSION_CONFLICT', `approval ${id} is not open any more`);
       }
       return decode(ApprovalRecord, row, 'approvals');
     },
+    isGrantedForRepository: (repositoryId, kind, subjectHash) =>
+      forRepository.get(repositoryId, kind, subjectHash) !== undefined,
     get: (id) => decodeOptional(ApprovalRecord, byId.get(id), 'approvals'),
     listByJob: (jobId) => byJob.all(jobId).map((row) => decode(ApprovalRecord, row, 'approvals')),
   };

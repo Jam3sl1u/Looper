@@ -380,8 +380,14 @@ describe('approvals', () => {
     expect(storage.approvals.get(approval.id)).toEqual(stored);
     expect(storage.approvals.listByJob(job.id)).toEqual([stored]);
     const granted = { ...stored, status: 'GRANTED', actor: 'ada', decidedAt: 9 };
-    expect(storage.approvals.grant(approval.id, 'ada', 9)).toEqual(granted);
-    expect(codeOf(() => storage.approvals.grant(approval.id, 'bob', 10))).toBe('VERSION_CONFLICT');
+    expect(
+      storage.approvals.decide(approval.id, { status: 'GRANTED', actor: 'ada', at: 9 }),
+    ).toEqual(granted);
+    expect(
+      codeOf(() =>
+        storage.approvals.decide(approval.id, { status: 'DENIED', actor: 'bob', at: 10 }),
+      ),
+    ).toBe('VERSION_CONFLICT');
     expect(storage.approvals.get(approval.id)).toEqual(granted);
   });
 });
