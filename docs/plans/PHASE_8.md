@@ -27,7 +27,7 @@ A Kotlin plugin with one tool window. Like the extension, it is only a client of
 
 | Decision | Why |
 |---|---|
-| Built against PyCharm 2025.2, uses only the common platform | Runs in every JetBrains IDE from that version on |
+| Built against PyCharm 2025.2.6.1, uses only the common platform | Runs in every JetBrains IDE from that version on |
 | No generated client | About ten small classes. A test compares them with answers of the real daemon |
 | Text of others never reaches a component that would read it as HTML | Swing shows a label as HTML when it starts with `<html>`, and notifications always do |
 | Nothing starts in a project that is not trusted | As in VS Code |

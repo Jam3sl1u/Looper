@@ -1,5 +1,4 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PyCharm
-import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PyCharmCommunity
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -17,7 +16,7 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        pycharmCommunity("2025.2.6.5")
+        pycharm("2025.2.6.1")
         pluginVerifier()
         testFramework(TestFrameworkType.Platform)
     }
@@ -36,7 +35,7 @@ intellijPlatform {
     }
     pluginVerification {
         ides {
-            create(PyCharmCommunity, "2025.2.6.5")
+            create(PyCharm, "2025.2.6.1")
             create(PyCharm, "2026.3.2")
         }
     }
