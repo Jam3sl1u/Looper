@@ -1,5 +1,5 @@
 import { connectLocally } from '@reviewloop/api-client/node';
-import type { JobDetails } from '@reviewloop/contracts';
+import { type JobDetails, resolveAppPaths } from '@reviewloop/contracts';
 import { createFakeProvider } from '@reviewloop/provider-fake';
 import { type Daemon, startDaemon } from '@reviewloop/daemon';
 import type { RuntimeOptions } from '@reviewloop/runtime';
@@ -46,7 +46,7 @@ export function makeSlice({
   repo.git('switch', '--quiet', '--create', 'feature');
   repo.commit('feature', { ...files });
   const home = makeTmpDir();
-  const configDir = join(home, '.config/reviewloop');
+  const { configDir, dataDir } = resolveAppPaths({ platform: process.platform, home, env: {} });
   mkdirSync(configDir, { recursive: true });
   writeFileSync(join(configDir, 'config.yaml'), `version: 1\n${settings}\n`);
   const notifications: string[] = [];
@@ -101,6 +101,8 @@ export function makeSlice({
     repo,
     home,
     configDir,
+    /** Where ReviewLoop keeps its data. Another place on a Mac than on Linux. */
+    dataDir,
     provider,
     /** What would have appeared on the desktop. */
     notifications,
