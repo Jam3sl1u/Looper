@@ -1,8 +1,15 @@
 import { type JobState, Stage } from '@reviewloop/contracts';
 import { type Lease, parseJobConfig, StorageError } from '../ports/index.js';
+import { stopBeforeStage } from '../convergence.js';
 import { stopOnError } from './attempts.js';
 import { applyEvent } from './commit.js';
-import { type EngineDeps, type RunContext, type StageHandlers, Superseded } from './types.js';
+import {
+  type EngineDeps,
+  type RunContext,
+  type StageHandlers,
+  StageStop,
+  Superseded,
+} from './types.js';
 
 export const LEASE_MS = 60_000;
 export const RENEW_MS = 20_000;
@@ -111,14 +118,23 @@ export async function runJob(
       const claimed = job;
       job = store.tx(() => applyEvent(deps, claimed, { type: 'JOB_CLAIMED' }));
     }
+    let failures = 0;
     while (isWork(job.state) && !controller.signal.aborted) {
       const stage = job.state;
       const current = job;
-      await stopOnError(context, stage, () => {
+      const delay = await stopOnError(context, stage, failures, async () => {
         const handler = handlers[stage];
         if (!handler) throw new Error(`no handler for ${stage}`);
-        return handler(context, current);
+        const stop = stopBeforeStage(current, store.attempts.listByJob(jobId));
+        if (stop) throw new StageStop(stop.reason, stop.detail);
+        await handler(context, current);
       });
+      if (delay !== null) {
+        failures += 1;
+        await clock.sleep(delay, controller.signal);
+        continue;
+      }
+      failures = 0;
       const next = store.jobs.get(jobId);
       if (!next || next.version === current.version) throw new Error(`${stage} changed nothing`);
       job = next;

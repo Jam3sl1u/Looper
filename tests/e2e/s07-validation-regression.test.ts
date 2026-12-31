@@ -73,7 +73,7 @@ describe.skipIf(!canRunChecks)('S07: a check that failed before the review', () 
       iteration: 1,
       checks: [{ outcome: 'FAILED', preExisting: true, comparison: 'coarse' }],
     });
-    const { stdout } = await slice.run(['resume', job.id]);
+    const { stdout } = await slice.run(['jobs', 'resume', job.id]);
     expect(stdout).toContain('comparison: coarse');
   });
 });

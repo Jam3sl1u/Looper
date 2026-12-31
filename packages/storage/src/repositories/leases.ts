@@ -18,6 +18,7 @@ export function createLeaseRepository(db: Db): LeaseRepository {
   );
   // Expired, not deleted: deleting the row would restart the epoch.
   const release = db.prepare(`UPDATE leases SET expires_at = 0, job_id = NULL WHERE ${held}`);
+  const expire = db.prepare('UPDATE leases SET expires_at = 0, job_id = NULL');
   const check = db.prepare(`SELECT 1 FROM leases WHERE ${held} AND expires_at > @now`);
 
   const lost = ({ resource }: Lease) =>
@@ -41,6 +42,9 @@ export function createLeaseRepository(db: Db): LeaseRepository {
     assertHeld(lease, now) {
       requireTx(db, 'leases.assertHeld');
       if (check.get({ ...key(lease), now }) === undefined) throw lost(lease);
+    },
+    expireAll: () => {
+      expire.run();
     },
   };
 }

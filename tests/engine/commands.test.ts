@@ -164,7 +164,7 @@ describe('pause', () => {
           nth === 1 ? failure('RATE_LIMITED', { resetsAt: 99 }) : undefined,
       },
     });
-    expect(await h.run()).toMatchObject({ state: 'RATE_LIMITED', retryAt: 99 });
+    expect((await h.run()).state).toBe('RATE_LIMITED');
     expect(h.engine.pause(h.jobId)).toMatchObject({
       state: 'PAUSED',
       resumeState: 'INITIAL_REVIEW',

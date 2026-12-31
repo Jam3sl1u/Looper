@@ -5,6 +5,7 @@ import { createFakeProvider, type FakeProvider } from '@reviewloop/provider-fake
 import type { Storage } from '@reviewloop/storage';
 import { createRedactor } from '@reviewloop/security';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { type Behavior, goodAgents } from './agents.js';
 import { type CheckBehavior, createFakeChecks } from './fake-checks.js';
@@ -108,7 +109,29 @@ export function createHarness({
       current = open(change);
     },
     async run() {
-      await current.engine.run(never, { untilIdle: true });
+      let running = true;
+      const retries = () =>
+        current.storage.events
+          .listAfter({ seq: 0, jobId, limit: 1000 })
+          .filter((event) => event.type === 'RETRY_SCHEDULED');
+      let seen = retries().length;
+      // Nobody waits for the next try of a test.
+      const hurry = async (): Promise<void> => {
+        while (running) {
+          await delay(2);
+          const next = retries()[seen];
+          if (!next) continue;
+          seen += 1;
+          await world.clock.pass(Number(next.payload['delayMs']));
+        }
+      };
+      const hurrying = hurry();
+      try {
+        await current.engine.run(never, { untilIdle: true });
+      } finally {
+        running = false;
+        await hurrying;
+      }
       return harness.job();
     },
     job() {

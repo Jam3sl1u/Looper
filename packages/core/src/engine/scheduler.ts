@@ -1,12 +1,18 @@
 import type { JobState } from '@reviewloop/contracts';
 import { WORK_STATES } from '@reviewloop/contracts';
 import type { JobRecord } from '../ports/index.js';
+import { applyEvent } from './commit.js';
+import { refresh } from './freshness.js';
 import { acquireLeases, runJob, type StopReason } from './runner.js';
 import type { EngineDeps, StageHandlers } from './types.js';
 
 /** How often to look again for a job whose lease someone else holds. */
 export const POLL_MS = 5000;
+/** How often to look whether the branches of a job moved. */
+export const REFRESH_MS = 60_000;
 const MAX_WAITING_JOBS = 1000;
+/** Newest first. An old result is checked again before it is used. */
+const MAX_REFRESHED_JOBS = 50;
 const RUNNABLE: readonly JobState[] = ['QUEUED', ...WORK_STATES];
 
 export interface RunOptions {
@@ -65,6 +71,29 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
     return left;
   }
 
+  /** A limit that is over lets its jobs go on. */
+  function resumeLimited(only: string | undefined): void {
+    const { store, clock } = deps;
+    store.tx(() => {
+      for (const job of store.jobs.list({ states: ['RATE_LIMITED'], limit: MAX_WAITING_JOBS })) {
+        if (job.retryAt === null || job.retryAt > clock.now()) continue;
+        if (only === undefined || job.id === only) applyEvent(deps, job, { type: 'RESET_REACHED' });
+      }
+    });
+  }
+
+  async function refreshJobs(only: string | undefined): Promise<void> {
+    const jobs = deps.store.jobs.list({
+      states: ['READY_TO_MERGE', 'STALE', ...WORK_STATES],
+      limit: MAX_REFRESHED_JOBS,
+    });
+    for (const job of jobs) {
+      if (only !== undefined && job.id !== only) continue;
+      // A repository may be gone, or on a disk that is not there. The job is not touched then.
+      await refresh(deps, job).catch(() => undefined);
+    }
+  }
+
   return {
     wake: () => {
       wakeUp();
@@ -76,12 +105,18 @@ export function createScheduler(deps: EngineDeps, handlers: StageHandlers): Sche
       if (active) throw new Error('the engine already runs');
       active = true;
       failures.length = 0;
+      let refreshAt = -Infinity;
       try {
         while (!signal.aborted && failures.length === 0) {
+          if (deps.clock.now() >= refreshAt) {
+            await refreshJobs(jobId);
+            refreshAt = deps.clock.now() + REFRESH_MS;
+          }
           const pause = new AbortController();
           wakeUp = () => {
             pause.abort();
           };
+          resumeLimited(jobId);
           const left = startJobs(jobId);
           if (untilIdle && running.size === 0 && !left) break;
           await deps.clock

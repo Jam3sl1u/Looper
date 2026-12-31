@@ -85,6 +85,8 @@ export interface Workspace {
   ): Promise<Checkpoint>;
   /** Makes the working files equal to HEAD again, removing new files that are not ignored. */
   discardChanges(path: string): Promise<void>;
+  /** Puts branch and files at a commit of this job. Everything that came after it is gone. */
+  reset(path: string, commit: string): Promise<void>;
   /** Follows lines from one commit or tree to another. */
   locationMap(path: string, from: string, to: string): Promise<MapPlace>;
 }

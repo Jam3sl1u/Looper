@@ -7,24 +7,12 @@ import { isPreExisting, signatureOf } from '../../rules/index.js';
 import { granted, requestApproval } from '../approvals.js';
 import { applyEvent, inRun, stopEvent } from '../commit.js';
 import { loadFindings } from '../findings.js';
+import { refsMoved } from '../freshness.js';
 import { openBlocking } from '../questions.js';
 import { type RunContext, type StageHandler, StageStop } from '../types.js';
 import { cleanWorktree, expectedCommit, pinsOf, worktreeOf } from '../worktree.js';
 import { baselineOf, latestRun } from './checks.js';
 import { isConclusive, review } from './review.js';
-
-/** Whether a branch is no longer where it was when the job started. */
-export async function refsMoved(
-  { store, workspace }: Pick<RunContext, 'store' | 'workspace'>,
-  job: JobRecord,
-): Promise<boolean> {
-  const repository = store.repositories.get(job.repositoryId);
-  if (!repository) throw new Error('the repository of the job is missing');
-  const { sourceRef, baseRef } = job;
-  const now = await workspace.currentRefs({ rootPath: repository.rootPath, sourceRef, baseRef });
-  const { sourceCommit, baseCommit } = pinsOf(job);
-  return now.source !== sourceCommit || now.base !== baseCommit;
-}
 
 const waiversOf = (context: RunContext, job: JobRecord) =>
   granted(context, job, 'WAIVER').flatMap(({ subject }) => {

@@ -1,4 +1,4 @@
-import type { JobReport } from '@reviewloop/runtime';
+import { type JobReport, REMEDIES } from '@reviewloop/runtime';
 import { plain } from '../text.js';
 
 /** Codes: section 16 of the technical design. */
@@ -13,6 +13,29 @@ export function exitCodeOf({ state }: Pick<JobReport, 'state'>): number {
 const quote = (text: string): string =>
   /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
 
+/** How to go on after a block, from the reason for it. */
+function remediesOf({ id, reasonCode }: JobReport): string[] {
+  const resume = `reviewloop jobs resume ${id}`;
+  const rule = reasonCode === null ? undefined : REMEDIES[reasonCode];
+  if (!rule) return [];
+  if ('raise' in rule) {
+    const unit = rule.raise === 'jobActiveTime' ? 'minutes' : 'number';
+    return [`Allow more: ${resume} --raise-limit <${unit}>`];
+  }
+  return rule.kinds.flatMap((kind) => {
+    if (kind === 'ALLOW_OVERAGE') return [`Pay beyond your plan: ${resume} --allow-overage`];
+    if (kind === 'DISCARD_PARTIAL_WORK') {
+      return [`Give up what is in the worktree, a copy is kept: ${resume} --discard-partial-work`];
+    }
+    if (kind !== 'RETRY') return [];
+    return [
+      rule.needsGuidance
+        ? `Try again with advice for the model: ${resume} --guidance <text>`
+        : `Solve the problem, then try again: ${resume}`,
+    ];
+  });
+}
+
 function nextSteps(job: JobReport): string[] {
   const { id, state, branch, sourceRef, repositoryPath, retryAt } = job;
   const git = `git -C ${quote(repositoryPath)}`;
@@ -26,18 +49,24 @@ function nextSteps(job: JobReport): string[] {
         ]
       : ['Nothing had to be changed.'];
   }
-  if (state === 'AWAITING_HUMAN_INPUT' || state === 'AWAITING_APPROVAL') {
-    return [
-      'This version cannot take answers and approvals yet. The job is kept.',
-      `Or settle it in the code or the configuration. ${again}`,
-    ];
+  const goOn = `Then continue: reviewloop jobs resume ${id}`;
+  if (state === 'AWAITING_HUMAN_INPUT') {
+    return [`reviewloop jobs answer ${id} <question> --choice <id> --answer <text>`, goOn];
+  }
+  if (state === 'AWAITING_APPROVAL') {
+    return job.approvals.flatMap(({ id: approval, kind }) => [
+      `Allow it: reviewloop jobs approve ${id} ${approval}${kind === 'WAIVER' ? ' --reason <text>' : ''}`,
+      `Or refuse: reviewloop jobs deny ${id} ${approval}`,
+      goOn,
+    ]);
   }
   if (state === 'RATE_LIMITED') {
     const when = retryAt === null ? 'later' : `after ${new Date(retryAt).toISOString()}`;
-    return [`Continue ${when}: reviewloop resume ${id}`];
+    return [`Continue ${when}: reviewloop jobs resume ${id}`];
   }
-  if (['BLOCKED', 'STALE', 'FAILED', 'CANCELLED'].includes(state)) return [again];
-  return state === 'COMPLETED' ? [] : [`Continue with: reviewloop resume ${id}`];
+  if (state === 'BLOCKED') return [...remediesOf(job), again];
+  if (['STALE', 'FAILED', 'CANCELLED'].includes(state)) return [again];
+  return state === 'COMPLETED' ? [] : [`Continue with: reviewloop jobs resume ${id}`];
 }
 
 const APPROVALS: Readonly<Record<JobReport['approvals'][number]['kind'], string>> = {
@@ -48,6 +77,31 @@ const APPROVALS: Readonly<Record<JobReport['approvals'][number]['kind'], string>
   WEAKER_SANDBOX: 'To run with a weaker sandbox',
   PAID_OVERAGE: 'To pay beyond the plan',
 };
+
+type Question = JobReport['questions'][number];
+export function formatQuestion({ id, recommendedChoiceId, ...q }: Question): string[] {
+  const lines = [`  ${id}  ${q.question}`, `    ${q.whyItMatters}`];
+  if (q.context !== '') lines.push(`    ${q.context}`);
+  if (q.paths.length > 0) lines.push(`    About: ${q.paths.join(', ')}`);
+  for (const { id: choice, label, consequence } of q.choices) {
+    const hint = choice === recommendedChoiceId ? ' (recommended)' : '';
+    lines.push(`    - ${choice}: ${label}${hint}. ${consequence}`);
+  }
+  return lines.map(indented);
+}
+
+type Approval = JobReport['approvals'][number];
+export const formatApproval = ({ id, kind, subject }: Approval): string[] =>
+  [
+    `  ${id}  ${APPROVALS[kind]}`,
+    ...Object.entries(subject).map(
+      ([name, value]) =>
+        `    ${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}`,
+    ),
+  ].map(indented);
+
+/** Indentation is ours, the rest may come from anyone. */
+const indented = (line: string): string => (/^ */.exec(line)?.[0] ?? '') + plain(line).trim();
 
 export function formatJob(job: JobReport): string {
   const lines = [
@@ -74,14 +128,10 @@ export function formatJob(job: JobReport): string {
     lines.push(`  ${name}: ${outcome}${notes.length > 0 ? ` (${notes.join('; ')})` : ''}`);
   }
   if (job.questions.length > 0) lines.push('', 'Questions');
-  for (const { question, whyItMatters, choices } of job.questions) {
-    lines.push(`  ${question}`, `    ${whyItMatters}`);
-    for (const { label, consequence } of choices) lines.push(`    - ${label}: ${consequence}`);
-  }
+  lines.push(...job.questions.flatMap(formatQuestion));
   if (job.approvals.length > 0) lines.push('', 'Needs your approval');
-  for (const { kind } of job.approvals) lines.push(`  ${APPROVALS[kind]}`);
+  lines.push(...job.approvals.flatMap(formatApproval));
   const steps = nextSteps(job);
   if (steps.length > 0) lines.push('', 'Next', ...steps.map((step) => `  ${step}`));
-  // Indentation is ours, the rest may come from anyone.
-  return `${lines.map((line) => (/^ */.exec(line)?.[0] ?? '') + plain(line).trim()).join('\n')}\n`;
+  return `${lines.map(indented).join('\n')}\n`;
 }

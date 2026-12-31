@@ -1,5 +1,6 @@
 import type {
   Answer,
+  ApprovalKind,
   AttemptStatus,
   CheckpointValidation,
   CheckResult,
@@ -167,6 +168,8 @@ export interface LeaseRepository {
   release(lease: Lease): void;
   /** Call in the transaction of every write that the lease protects. */
   assertHeld(lease: Lease, now: number): void;
+  /** At startup: with the instance lock held, whoever has a lease is gone. */
+  expireAll(): void;
 }
 
 export type NewNotification = Omit<OutboxRecord, 'status' | 'tries' | 'nextTryAt' | 'sentAt'> & {
@@ -283,7 +286,27 @@ export interface ApprovalRepository {
   get(id: string): ApprovalRecord | undefined;
   listByJob(jobId: string): ApprovalRecord[];
   /** Fails with VERSION_CONFLICT if it was already decided. */
-  grant(id: string, actor: string, at: number): ApprovalRecord;
+  decide(
+    id: string,
+    decision: { status: 'GRANTED' | 'DENIED'; actor: string; at: number },
+  ): ApprovalRecord;
+  /** Whether this was allowed for the whole repository, not only for one job. */
+  isGrantedForRepository(repositoryId: string, kind: ApprovalKind, subjectHash: string): boolean;
+}
+
+/** One decision of the user. Kept forever. */
+export interface AuditEntry {
+  readonly actor: string;
+  readonly action: string;
+  /** ID of what it was about. */
+  readonly subject: string;
+  readonly detail: Readonly<Record<string, unknown>>;
+  readonly at: number;
+}
+export interface AuditRepository {
+  append(entry: AuditEntry): void;
+  /** Newest first. */
+  list(limit: number): AuditEntry[];
 }
 
 export interface NewArtifact {
@@ -337,4 +360,5 @@ export interface Store {
   readonly checkpoints: CheckpointRepository;
   readonly validations: ValidationRepository;
   readonly approvals: ApprovalRepository;
+  readonly audit: AuditRepository;
 }

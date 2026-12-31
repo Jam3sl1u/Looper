@@ -30,10 +30,22 @@ export interface JobReport extends JobSummary {
     readonly comparison: 'precise' | 'coarse' | null;
   }[];
   /** What the user has to allow before the job goes on. */
-  readonly approvals: readonly { readonly id: string; readonly kind: ApprovalKind }[];
+  readonly approvals: readonly {
+    readonly id: string;
+    readonly kind: ApprovalKind;
+    /** What exactly, and the hash that a decision must repeat. */
+    readonly subject: Readonly<Record<string, unknown>>;
+    readonly subjectHash: string;
+  }[];
   readonly questions: readonly ({ readonly id: string } & Pick<
     AgentQuestion,
-    'question' | 'whyItMatters' | 'choices' | 'blocking'
+    | 'question'
+    | 'context'
+    | 'whyItMatters'
+    | 'paths'
+    | 'choices'
+    | 'recommendedChoiceId'
+    | 'blocking'
   >)[];
 }
 
@@ -96,12 +108,20 @@ export function reportOn(store: Store, job: JobRecord): JobReport {
       preExisting: check.preExisting || (run?.kind === 'BASELINE' && hasFailed(check.outcome)),
       comparison: hasFailed(check.outcome) ? (isCoarse(check) ? 'coarse' : 'precise') : null,
     })),
-    approvals: approvals.map(({ id, kind }) => ({ id, kind })),
+    approvals: approvals.map(({ id, kind, subject, subjectHash }) => ({
+      id,
+      kind,
+      subject,
+      subjectHash,
+    })),
     questions: questions.map(({ id, question: q }) => ({
       id,
       question: q.question,
+      context: q.context,
       whyItMatters: q.whyItMatters,
+      paths: q.paths,
       choices: q.choices,
+      recommendedChoiceId: q.recommendedChoiceId,
       blocking: q.blocking,
     })),
   };

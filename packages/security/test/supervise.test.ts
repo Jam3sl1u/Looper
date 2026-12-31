@@ -5,7 +5,13 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { until } from '../../../tests/support/clock.js';
 import { makeTmpDir } from '../../../tests/support/tmp-dir.js';
-import { type LaunchOptions, prepareLaunch, processStartTime, quoteArgs } from '../src/index.js';
+import {
+  endLeftover,
+  type LaunchOptions,
+  prepareLaunch,
+  processStartTime,
+  quoteArgs,
+} from '../src/index.js';
 
 const isAlive = (pid: number): boolean => {
   try {
@@ -179,4 +185,32 @@ it('quoteArgs gives a real shell the same arguments back', () => {
     }),
   );
   expect(() => quoteArgs(['a\0b'])).toThrow();
+});
+
+describe('a process that an earlier engine left', () => {
+  const sleeper = () => {
+    const child = spawn('/bin/sleep', ['60'], { stdio: 'ignore' });
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+    const pid = child.pid ?? 0;
+    return { child, pid, startedAt: processStartTime(pid) ?? '' };
+  };
+
+  it('is ended when it does not end by itself', async () => {
+    const { child, ...left } = sleeper();
+    const ended = new Promise((resolve) =>
+      child.once('exit', (_, signal) => {
+        resolve(signal);
+      }),
+    );
+    await endLeftover(left, 100);
+    expect(await ended).toBe('SIGKILL');
+  });
+
+  it('is left alone when its number now belongs to another program', async () => {
+    const { pid } = sleeper();
+    await endLeftover({ pid, startedAt: 'long ago' }, 0);
+    expect(isAlive(pid)).toBe(true);
+  });
 });

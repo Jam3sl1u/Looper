@@ -29,12 +29,12 @@ function setup(config = CHECK, files: { base?: string; feature?: string } = {}) 
     return runtime;
   };
   const runtime = open();
-  const asked: Notice[] = [];
+  const asked: Notice['kind'][] = [];
   const start = (change: Partial<StartRequest> = {}) =>
     runtime.start({
       path: repo.path,
       accept: (notice) => {
-        asked.push(notice);
+        asked.push(notice.kind);
         return Promise.resolve(true);
       },
       ...change,
@@ -63,15 +63,32 @@ describe('a job starts', () => {
   it('without checks only when the user accepts that, and says where to add them', async () => {
     const base = 'version: 1\nchecks: [{ name: test, argv: [make, test] }]\n';
     const { start, asked } = setup('', { base });
-    const refused = start({ accept: (notice) => Promise.resolve(notice === 'DATA') });
+    const refused = start({ accept: ({ kind }) => Promise.resolve(kind === 'DATA') });
     await expect(refused).rejects.toThrow(
       /repos\/repo_\w{26}\.yaml\n {2}proposed by the repository: test: \["make","test"\]/,
     );
-    const { proposals } = await start();
-    expect(asked).toEqual(['NO_CHECKS']);
+    const accept: StartRequest['accept'] = ({ kind }) => {
+      asked.push(kind);
+      return Promise.resolve(kind !== 'COMMAND');
+    };
+    const { proposals } = await start({ accept });
+    expect(asked).toEqual(['COMMAND', 'NO_CHECKS']);
     expect(proposals).toMatchObject([{ kind: 'check', name: 'test', argv: ['make', 'test'] }]);
+    await start({ accept });
+    expect(asked).toEqual(['COMMAND', 'NO_CHECKS', 'COMMAND']);
+  });
+
+  it('with a command of the repository once the user approved exactly that', async () => {
+    const proposing = (argv: string) => `version: 1\nchecks: [{ name: test, argv: ${argv} }]\n`;
+    const { repo, start, asked } = setup('', { base: proposing('[make, test]') });
+    expect((await start()).proposals).toEqual([]);
     await start();
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual(['DATA', 'COMMAND']);
+    repo.git('switch', '--quiet', 'main');
+    repo.commit('other', { '.reviewloop.yaml': proposing('[make, deploy]') });
+    repo.git('switch', '--quiet', 'feature');
+    await start();
+    expect(asked).toEqual(['DATA', 'COMMAND', 'COMMAND']);
   });
 
   it('with the settings of the base, not those of the branch under review', async () => {

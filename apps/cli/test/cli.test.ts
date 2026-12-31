@@ -36,9 +36,9 @@ describe('reviewloop', () => {
     [['start', '--max-iterations', '1e3'], 'a number from 1'],
     [['start', '--repo'], '--repo'],
     [['start'], 'is no Git repository'],
-    [['resume'], 'one job ID'],
-    [['resume', 'a', 'b'], 'one job ID'],
-    [['resume', 'job_1'], 'there is no job job_1'],
+    [['jobs', 'resume'], 'jobs resume <job>'],
+    [['jobs', 'resume', 'a', 'b'], 'jobs resume <job>'],
+    [['jobs', 'resume', 'job_1'], 'there is no job job_1'],
   ])('refuses %j with code 2', async (args, message) => {
     const { code, stdout, stderr } = await run(args);
     expect(code).toBe(2);

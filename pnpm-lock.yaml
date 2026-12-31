@@ -23,6 +23,9 @@ importers:
       '@reviewloop/git':
         specifier: workspace:*
         version: link:packages/git
+      '@reviewloop/notifications':
+        specifier: workspace:*
+        version: link:packages/notifications
       '@reviewloop/provider-claude':
         specifier: workspace:*
         version: link:packages/provider-claude
@@ -121,6 +124,15 @@ importers:
         specifier: workspace:*
         version: link:../security
 
+  packages/notifications:
+    dependencies:
+      '@reviewloop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@reviewloop/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/provider-claude:
     dependencies:
       '@anthropic-ai/claude-agent-sdk':
@@ -183,6 +195,9 @@ importers:
       '@reviewloop/git':
         specifier: workspace:*
         version: link:../git
+      '@reviewloop/notifications':
+        specifier: workspace:*
+        version: link:../notifications
       '@reviewloop/provider-claude':
         specifier: workspace:*
         version: link:../provider-claude

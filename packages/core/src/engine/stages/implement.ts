@@ -1,12 +1,13 @@
 import { agentOutputSchemas, ImplementationReport } from '@reviewloop/contracts';
 import { applyImplementation, applyInfeasible } from '../../findings/index.js';
+import { stopBeforeCheckpoint } from '../../convergence.js';
 import type { MachineEvent } from '../../machine/index.js';
 import type { ImplementationRecord, JobRecord, Snapshot } from '../../ports/index.js';
 import { matchesGlob } from '../../risk.js';
 import { hasBlockingQuestion, implementationProblems } from '../../rules/index.js';
 import { runAgent } from '../agent-stage.js';
-import { isGranted, requestApproval } from '../approvals.js';
-import { applyEvent, type ChangeOptions, inRun } from '../commit.js';
+import { isGranted, isRefused, requestApproval } from '../approvals.js';
+import { applyEvent, type ChangeOptions, inRun, stopEvent } from '../commit.js';
 import {
   answersSection,
   checksSection,
@@ -18,7 +19,7 @@ import {
 import { loadFindings, saveFindingChanges } from '../findings.js';
 import { answeredTopics, askQuestions, infeasiblePlanQuestion } from '../questions.js';
 import type { RunContext, StageHandler } from '../types.js';
-import { cleanWorktree, expectedCommit, worktreeOf } from '../worktree.js';
+import { cleanWorktree, expectedCommit, saveAndDiscard, worktreeOf } from '../worktree.js';
 import { latestRun } from './checks.js';
 
 const STAGE = 'IMPLEMENTING';
@@ -95,12 +96,26 @@ async function capture(
   });
 }
 
+/** What an earlier try changed and the user did not want. */
+function refusedSection({ store }: RunContext, job: JobRecord) {
+  const refused = store.approvals
+    .listByJob(job.id)
+    .filter((a) => a.kind === 'SCOPE' && a.status === 'DENIED')
+    .flatMap((a) => a.subject['paths'] as string[]);
+  return refused.length === 0
+    ? []
+    : [reportSection('Files outside the plan that the user refused to have changed', refused)];
+}
+
 export const implement: StageHandler = async (context, job) => {
   const { store, workspace, config, clock, ids } = context;
   const path = worktreeOf(job);
   const found = await workspace.snapshot(path);
   const earlier = reportOfCheckpoint(context, job, found);
-  if (earlier) {
+  if (earlier && isRefused(context, job, found.head)) {
+    const why = 'the user did not allow a change outside the plan';
+    await saveAndDiscard(context, job, why, expectedCommit(context, job));
+  } else if (earlier) {
     await capture(context, job, earlier, found);
     return;
   }
@@ -129,6 +144,7 @@ export const implement: StageHandler = async (context, job) => {
       ),
       ...checksSection(context, latestRun(context, job, before.tree)),
       ...answersSection(questions),
+      ...refusedSection(context, job),
     ],
     schema: ImplementationReport,
     jsonSchema: agentOutputSchemas.implementation,
@@ -142,6 +158,7 @@ export const implement: StageHandler = async (context, job) => {
   });
   const attempt: EndedAttempt = { id: attemptId, result: { status: 'SUCCEEDED', servedModel } };
   const changed = await workspace.changes(path, before.head, null);
+  const { tree } = await workspace.snapshot(path);
   const implementation: ImplementationRecord = {
     id: ids.next('report'),
     attemptId,
@@ -188,7 +205,20 @@ export const implement: StageHandler = async (context, job) => {
       });
       return end({ type: 'CHANGES_CAPTURED', unapprovedPaths: 0 });
     }
-    return false;
+    // Before the commit, so that the next try only has to discard files.
+    const stop = stopBeforeCheckpoint(
+      {
+        files: changed.length,
+        lines: changed.reduce((sum, c) => sum + (c.lines ?? 0), 0),
+        tree,
+      },
+      [
+        ...store.iterations.listByJob(job.id).map((i) => i.startTree),
+        ...store.checkpoints.listByJob(job.id).map((c) => c.tree),
+      ],
+      config.limits,
+    );
+    return stop ? end(stopEvent(stop.reason, stop.detail)) : false;
   });
   if (ended) return;
 

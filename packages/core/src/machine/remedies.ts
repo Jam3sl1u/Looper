@@ -36,7 +36,7 @@ export const REMEDIES: Readonly<Record<ReasonCode, Rule>> = {
   CHECK_INFRASTRUCTURE: RETRY,
   POLICY_VIOLATION: RETRY,
   APPROVAL_DENIED: RETRY,
-  AMBIGUOUS_STATE: { kinds: ['KEEP_PARTIAL_WORK', 'DISCARD_PARTIAL_WORK'] },
+  AMBIGUOUS_STATE: { kinds: ['DISCARD_PARTIAL_WORK'] },
 };
 
 /** Why the remedy does not address the reason the job is blocked for, or null if it does. */

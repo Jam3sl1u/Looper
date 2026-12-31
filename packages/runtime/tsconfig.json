@@ -9,14 +9,35 @@
   },
   "include": ["src"],
   "references": [
-    { "path": "../config" },
-    { "path": "../contracts" },
-    { "path": "../core" },
-    { "path": "../git" },
-    { "path": "../provider-claude" },
-    { "path": "../provider-codex" },
-    { "path": "../security" },
-    { "path": "../storage" },
-    { "path": "../validation" }
+    {
+      "path": "../config"
+    },
+    {
+      "path": "../contracts"
+    },
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../git"
+    },
+    {
+      "path": "../notifications"
+    },
+    {
+      "path": "../provider-claude"
+    },
+    {
+      "path": "../provider-codex"
+    },
+    {
+      "path": "../security"
+    },
+    {
+      "path": "../storage"
+    },
+    {
+      "path": "../validation"
+    }
   ]
 }

@@ -75,7 +75,7 @@ describe.skipIf(!canRunChecks)('reviewloop start', () => {
   });
 });
 
-describe.skipIf(!canRunChecks)('reviewloop resume', () => {
+describe.skipIf(!canRunChecks)('reviewloop jobs resume', () => {
   it('goes on after Ctrl-C, and does not pay twice for what was done', async () => {
     const controller = new AbortController();
     const slice = makeSlice({
@@ -92,14 +92,14 @@ describe.skipIf(!canRunChecks)('reviewloop resume', () => {
     });
     expect(stopped.code).toBe(4);
     expect(stopped.stderr).toContain('Stopped.');
-    const id = /reviewloop resume (job_\w+)/.exec(stopped.stdout)?.[1] ?? '';
-    const { code, stdout } = await slice.run(['resume', id, '--json']);
+    const id = /reviewloop jobs resume (job_\w+)/.exec(stopped.stdout)?.[1] ?? '';
+    const { code, stdout } = await slice.run(['jobs', 'resume', id, '--json']);
     expect(code).toBe(0);
     expect(JSON.parse(stdout)).toMatchObject({ id, state: 'READY_TO_MERGE', iteration: 1 });
     expect(slice.roles().filter((role) => role === 'initialReview')).toHaveLength(1);
     // A second time there is nothing to do.
     const calls = slice.provider.calls.length;
-    expect((await slice.run(['resume', id])).code).toBe(0);
+    expect((await slice.run(['jobs', 'resume', id])).code).toBe(0);
     expect(slice.provider.calls).toHaveLength(calls);
   });
 });
