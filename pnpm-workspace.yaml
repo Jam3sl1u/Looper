@@ -2,7 +2,8 @@ packages:
   - packages/*
   - apps/*
 
-# Neither needs its install script: both ship prebuilt binaries.
+# None needs its install script: two ship prebuilt binaries, and nothing is signed here.
 ignoredBuiltDependencies:
+  - '@vscode/vsce-sign'
   - better-sqlite3
   - esbuild
