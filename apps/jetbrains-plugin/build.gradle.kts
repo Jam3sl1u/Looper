@@ -1,4 +1,5 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PyCharm
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.2.20"
@@ -21,7 +22,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
+    // Otherwise the compiler adds calls to every method of an interface of the platform.
+    compilerOptions { jvmDefault = JvmDefaultMode.NO_COMPATIBILITY }
+}
 
 intellijPlatform {
     // For Java and form files. There are none.

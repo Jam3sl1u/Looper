@@ -37,7 +37,7 @@ A Kotlin plugin with one tool window. Like the extension, it is only a client of
 
 - S15: the command line, the VS Code extension and the recorded answers for the plugin show the same job.
 - Kotlin: client against a small server with the recorded answers, event stream, texts, hostile text.
-- The plugin in a real PyCharm, if that can be done without a screen.
+- The plugin in a real PyCharm, by hand.
 
 ## Exit gate
 
