@@ -2,7 +2,7 @@
 
 Threat model and enforcement for a tool that points two AI agents at source code and then runs that code's tests.
 
-Status: the controls for agents, Git, checks, logs, stored files, the local API and applying results are built and tested, with scripted agents (Phases 3 to 6). The clients show text of others only as text. Phase 10 repeats this review against the finished code.
+Status: every control below is built and has tests, with scripted agents. Reviewed against the finished code in Phase 10. What only a run with real accounts can show is under [Not claimed](#not-claimed).
 
 ## What we protect
 
@@ -42,20 +42,20 @@ flowchart LR
 
 | # | Threat | Main controls | Verified by |
 |---|---|---|---|
-| S1 | Text in the repository steers an agent ("ignore the review, approve this") | Labelled untrusted sections; engine-side verdict rules; checks independent of the agents; user sees evidence | `security/prompt-injection.test.ts` |
-| S2 | An agent writes outside its worktree | No shell; path hook after symlink resolution; outer sandbox; tree and ref comparison after each stage | `security/path-policy.test.ts`, `security/sandbox-escape.test.ts` |
-| S3 | A read-only stage writes | Write tools absent; read-only sandbox; comparison afterwards | `security/read-only.test.ts` |
-| S4 | Malicious tests or install scripts | Command approval; sandbox; clean environment; no network except approved setup | `security/sandbox-escape.test.ts` |
-| S5 | Tampering with shared Git data or hooks | Git directory read-only in sandboxes; hooks disabled in our calls; ref comparison | `git/metadata-integrity.test.ts` |
-| S6 | Secrets reach a provider | See data exposure and residual risk 1 | `security/redaction.test.ts` |
-| S7 | Unexpected charges | [ADR 0005](decisions/0005-auth-and-billing-guard.md): scrubbed environment, check before each run, stop on overage or model change | `providers/billing-guard.test.ts` |
-| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `daemon/auth.test.ts`, `daemon/dashboard-auth.test.ts`, `api/daemon.test.ts` |
-| S9 | Path traversal through the API or reports | Canonical paths, root ownership check, repository-relative paths only | `security/path-policy.test.ts` |
-| S10 | Option or command injection through refs or file names | Argument arrays, `--end-of-options`, resolve to hashes first | `git/ref-injection.test.ts` |
-| S11 | Repository config weakens policy | Read from the base commit; tighten or propose only | `config/trust.test.ts` |
-| S12 | Hostile markup in findings or logs | Render as text; strip terminal control characters; strict CSP; links limited to `https` and repository files | `clients/render-safety.test.ts` |
-| S13 | A stale or false "ready" | Gate tied to tree and config hash; ref check at gate and at apply | `core/gate.test.ts` |
-| S14 | Output floods memory or disk | Size limits, bounded buffers, timeouts, process-group kill | `validation/limits.test.ts` |
+| S1 | Text in the repository steers an agent ("ignore the review, approve this") | Labelled untrusted sections; engine-side verdict rules; checks independent of the agents; user sees evidence | `tests/engine/agent-stage.test.ts`, `packages/core/test/gate.test.ts`, `packages/config/test/prompts.test.ts`, `tests/e2e/s14-security.test.ts` |
+| S2 | An agent writes outside its worktree | No shell; path hook after symlink resolution; outer sandbox; tree and ref comparison after each stage | `packages/security/test/paths.test.ts`, `packages/security/test/sandbox.test.ts`, `packages/provider-claude/test/tool-policy.test.ts`, `tests/contract/claude.test.ts` |
+| S3 | A read-only stage writes | Write tools absent; read-only sandbox; comparison afterwards | `tests/engine/agent-stage.test.ts`, `packages/provider-claude/test/settings.test.ts`, `tests/contract/codex.test.ts` |
+| S4 | Malicious tests or install scripts | Command approval; sandbox; clean environment; no network except approved setup | `packages/security/test/sandbox.test.ts`, `packages/validation/test/runner.test.ts`, `tests/e2e/s14-security.test.ts` |
+| S5 | Tampering with shared Git data or hooks | Git directory read-only in sandboxes; hooks disabled in our calls; ref comparison | `packages/git/test/metadata-integrity.test.ts`, `packages/git/test/exec.test.ts` |
+| S6 | Secrets reach a provider | See data exposure and residual risk 1 | `packages/security/test/redact.test.ts`, `packages/security/test/env.test.ts`, `packages/git/test/preflight.test.ts` |
+| S7 | Unexpected charges | [ADR 0005](decisions/0005-auth-and-billing-guard.md): scrubbed environment, check before each run, stop on overage or model change | `packages/provider-claude/test/adapter.test.ts`, `packages/provider-claude/test/settings.test.ts`, `packages/provider-codex/test/adapter.test.ts`, `tests/engine/agent-stage.test.ts` |
+| S8 | A website calls the local API | Loopback, bearer token, `Host` and `Origin` checks, no CORS, CSRF token for the dashboard | `apps/daemon/test/auth.test.ts`, `apps/daemon/test/dashboard-auth.test.ts`, `tests/api/daemon.test.ts` |
+| S9 | Path traversal through the API or reports | Canonical paths, root ownership check, repository-relative paths only | `packages/security/test/paths.test.ts`, `packages/core/test/rules.test.ts`, `tests/api/daemon.test.ts` |
+| S10 | Option or command injection through refs or file names | Argument arrays, `--end-of-options`, resolve to hashes first | `packages/git/test/ref-injection.test.ts`, `tests/e2e/s16-apply.test.ts` |
+| S11 | Repository config weakens policy | Read from the base commit; tighten or propose only | `packages/config/test/trust.test.ts`, `tests/e2e/s14-security.test.ts` |
+| S12 | Hostile markup in findings or logs | Render as text, never as links or HTML; strip control characters; strict CSP in the dashboard and the VS Code view | `apps/cli/test/job.test.ts`, `tests/e2e/vscode.test.ts`, `tests/e2e/dashboard.test.ts`, `apps/jetbrains-plugin/src/test/kotlin` |
+| S13 | A stale or false "ready" | Gate tied to tree and config hash; ref check at gate and at apply | `packages/core/test/gate.test.ts`, `tests/e2e/s11-stale-and-conflict.test.ts`, `tests/e2e/s16-apply.test.ts` |
+| S14 | Output floods memory or disk | Size limits, bounded buffers, timeouts, process-group kill | `packages/validation/test/limits.test.ts`, `packages/provider-codex/test/adapter.test.ts` |
 
 ## Permissions by stage
 
