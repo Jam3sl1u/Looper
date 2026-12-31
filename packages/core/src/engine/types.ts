@@ -8,6 +8,7 @@ import type {
   Lease,
   PromptRenderer,
   ProviderAdapter,
+  Redactor,
   Store,
   Workspace,
 } from '../ports/index.js';
@@ -19,6 +20,7 @@ export interface EngineDeps {
   /** By the provider name used in the configuration. */
   readonly providers: Readonly<Record<string, ProviderAdapter>>;
   readonly prompts: PromptRenderer;
+  readonly redactor: Redactor;
   readonly clock: Clock;
   readonly ids: IdSource;
   /** Different for every start of the engine, so that a lease of an earlier one is recognized. */

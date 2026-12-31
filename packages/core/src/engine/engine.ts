@@ -2,6 +2,7 @@ import { Answer, type ClientKind, type Id, type Remedy } from '@reviewloop/contr
 import { applyUserDecision, DISPUTE_CHOICES, type DisputeChoice } from '../findings/index.js';
 import type { MachineEvent } from '../machine/index.js';
 import { type JobRecord, parseJobConfig } from '../ports/index.js';
+import { allowOverage } from './approvals.js';
 import { applyCommand, applyEvent } from './commit.js';
 import { loadFindings, saveFindingChanges } from './findings.js';
 import { isDisputeQuestion, openBlocking } from './questions.js';
@@ -48,7 +49,7 @@ export interface Engine {
    * Lets a paused, rate limited or blocked job go on where it stopped. A blocked one needs the
    * remedy for its reason.
    */
-  resume(jobId: string, remedy?: Remedy): JobRecord;
+  resume(jobId: string, remedy?: Remedy, by?: Actor): JobRecord;
   cancel(jobId: string): JobRecord;
   /** The job goes on once every blocking question has an answer. */
   answer(questionId: string, answer: AnswerRequest, by: Actor): JobRecord;
@@ -77,8 +78,16 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
   }
 
   /** A change of the user. It ends whatever the job is doing now. */
-  function command(jobId: string, event: MachineEvent): JobRecord {
-    const job = store.tx(() => applyCommand(deps, find(jobId), event));
+  function command(
+    jobId: string,
+    event: MachineEvent,
+    record?: (job: JobRecord) => void,
+  ): JobRecord {
+    const job = store.tx(() => {
+      const changed = applyCommand(deps, find(jobId), event);
+      record?.(changed);
+      return changed;
+    });
     scheduler.stop(jobId);
     scheduler.wake();
     return job;
@@ -87,17 +96,25 @@ export function createEngineWith(deps: EngineDeps, handlers: StageHandlers): Eng
   return {
     pause: (jobId) => command(jobId, { type: 'PAUSE_REQUESTED' }),
     cancel: (jobId) => command(jobId, { type: 'CANCEL_REQUESTED' }),
-    resume(jobId, remedy) {
+    resume(jobId, remedy, by) {
       if (find(jobId).state !== 'BLOCKED') {
         if (remedy)
           throw new EngineError('REMEDY_UNSUPPORTED', 'only a blocked job takes a remedy');
         return command(jobId, { type: 'RESUME_REQUESTED' });
       }
       if (!remedy) throw new EngineError('REMEDY_REQUIRED', 'say how the problem was solved');
-      if (remedy.kind !== 'RETRY' && remedy.kind !== 'RAISE_LIMIT') {
+      if (remedy.kind === 'CHANGE_MODEL') {
+        throw new EngineError(
+          'REMEDY_UNSUPPORTED',
+          'a job keeps its models: change the configuration and start a new job',
+        );
+      }
+      if (remedy.kind === 'KEEP_PARTIAL_WORK' || remedy.kind === 'DISCARD_PARTIAL_WORK') {
         throw new EngineError('REMEDY_UNSUPPORTED', `${remedy.kind} is not available yet`);
       }
-      return command(jobId, { type: 'REMEDY_APPLIED', remedy });
+      return command(jobId, { type: 'REMEDY_APPLIED', remedy }, (job) => {
+        if (remedy.kind === 'ALLOW_OVERAGE') allowOverage(deps, job, by?.actor ?? 'user');
+      });
     },
     answer(questionId, request, by) {
       const job = store.tx(() => {

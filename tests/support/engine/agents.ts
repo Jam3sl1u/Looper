@@ -45,6 +45,7 @@ export const thePlan = (call: FakeCall): RemediationPlan =>
 
 function filesIn(dir: string, prefix = ''): string[] {
   return readdirSync(join(dir, prefix))
+    .filter((name) => name !== '.git')
     .sort()
     .flatMap((name) => {
       const path = prefix === '' ? name : `${prefix}/${name}`;

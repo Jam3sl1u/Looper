@@ -32,9 +32,22 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - name: Install the sandbox
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install --yes bubblewrap socat ripgrep
+          # Ubuntu 24.04 blocks user namespaces for programs without an AppArmor profile.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Newer ones also take all capabilities from programs that bubblewrap starts.
+          profile=/etc/apparmor.d/bwrap-userns-restrict
+          if [ -e "$profile" ]; then sudo apparmor_parser --remove "$profile"; fi
       - name: Install the pinned pnpm
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Real provider programs, local server, dummy key
+        # Shows its own result even if something above failed.
+        if: ${{ !cancelled() }}
+        run: pnpm test:contract
       - name: Working tree is unchanged
         run: test -z "$(git status --porcelain)"

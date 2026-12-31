@@ -13,7 +13,7 @@ export function healthProblem(
   health: ProviderHealth,
   wanted: { readonly billingMode: BillingMode; readonly model: string; readonly effort: Effort },
 ): HealthProblem | null {
-  const { provider, login, billingMode, models } = health;
+  const { provider, login, billingMode, models, problems } = health;
   if (!health.installed) {
     return { reason: 'CAPABILITY_MISSING', detail: `${provider} is not installed` };
   }
@@ -21,7 +21,11 @@ export function healthProblem(
     return { reason: 'NOT_AUTHENTICATED', detail: `${provider} is not logged in` };
   }
   if (login === 'AMBIGUOUS' || billingMode === null) {
-    return { reason: 'AUTH_AMBIGUOUS', detail: `the login of ${provider} is not recognized` };
+    const more = problems.map(({ message }) => `: ${message}`).join('');
+    return {
+      reason: 'AUTH_AMBIGUOUS',
+      detail: `the login of ${provider} is not recognized${more}`,
+    };
   }
   if (billingMode !== wanted.billingMode) {
     return {

@@ -20,6 +20,7 @@ import { applyEvent, inRun, stopEvent } from '../commit.js';
 import {
   answersSection,
   checksSection,
+  conventionsSections,
   diffSection,
   findingsSection,
   reportSection,
@@ -136,6 +137,7 @@ export async function review(
     timeoutMs: config.timeouts.review,
     context: trustedContext(context, job, role, before),
     untrusted: [
+      ...(await conventionsSections(context, job)),
       await diffSection(context, job, 'Diff of the whole branch', mergeBase, tree),
       ...(kind === 'FOLLOW_UP' && previous && previous.tree !== tree
         ? [await diffSection(context, job, 'Diff of the last iteration', previous.tree, tree)]

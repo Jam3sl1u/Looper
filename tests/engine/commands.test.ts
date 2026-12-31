@@ -1,4 +1,4 @@
-import { WORK_STATES } from '@reviewloop/contracts';
+import { type AgentEvent, type Remedy, WORK_STATES } from '@reviewloop/contracts';
 import { EngineError } from '@reviewloop/core';
 import { answer, failure } from '@reviewloop/provider-fake';
 import { writeFileSync } from 'node:fs';
@@ -72,8 +72,8 @@ async function interruptIn(stage: string, act: (h: Harness) => void): Promise<Ha
     return result;
   };
   const health = h.provider.checkHealth.bind(h.provider);
-  h.provider.checkHealth = async (signal) => {
-    const report = await health(signal);
+  h.provider.checkHealth = async (configured, signal) => {
+    const report = await health(configured, signal);
     at(h);
     return report;
   };
@@ -194,9 +194,46 @@ describe('resume of a blocked job', () => {
     expect(codeOf(() => h.engine.resume(h.jobId))).toBe('REMEDY_REQUIRED');
     expect(codeOf(() => h.engine.resume(h.jobId, raise))).toBe('ILLEGAL_TRANSITION');
     expect(codeOf(() => h.engine.resume(h.jobId, { kind: 'ALLOW_OVERAGE' }))).toBe(
-      'REMEDY_UNSUPPORTED',
+      'ILLEGAL_TRANSITION',
     );
+    expect(h.storage.approvals.listByJob(h.jobId)).toEqual([]);
     expect(h.job().state).toBe('BLOCKED');
+  });
+
+  it('goes on with paid overage only when the user allows it, and for the whole job', async () => {
+    const overage: AgentEvent = {
+      kind: 'rateLimit',
+      limited: false,
+      resetsAt: null,
+      usingPaidOverage: true,
+    };
+    const h = createHarness({
+      agents: {
+        initialReview: (call) => ({ ...answer(reviewOf(call)), events: [overage] }),
+      },
+    });
+    expect(await h.run()).toMatchObject({ reasonCode: 'PAID_OVERAGE_DETECTED' });
+    h.engine.resume(h.jobId, RETRY);
+    expect(await h.run()).toMatchObject({ reasonCode: 'PAID_OVERAGE_DETECTED' });
+    expect(h.provider.calls.map((c) => c.allowPaidOverage)).toEqual([false, false]);
+
+    h.engine.resume(h.jobId, { kind: 'ALLOW_OVERAGE' }, { actor: 'ada', client: 'cli' });
+    await h.run();
+    expectReady(h);
+    expect(h.provider.calls.slice(2).every((c) => c.allowPaidOverage)).toBe(true);
+    expect(h.storage.approvals.listByJob(h.jobId)).toMatchObject([
+      { kind: 'PAID_OVERAGE', status: 'GRANTED', actor: 'ada' },
+    ]);
+  });
+
+  it('does not change the model of a job', async () => {
+    const h = createHarness({
+      agents: { initialReview: () => failure('MODEL_UNAVAILABLE') },
+    });
+    await h.run();
+    const change = { kind: 'CHANGE_MODEL', role: 'initialReview', model: 'x', effort: 'low' };
+    expect(() => h.engine.resume(h.jobId, change as Remedy)).toThrow(/start a new job/);
+    expect(h.job()).toMatchObject({ state: 'BLOCKED', reasonCode: 'MODEL_UNAVAILABLE' });
   });
 
   it('passes guidance of the user on to later agents, as something to trust', async () => {

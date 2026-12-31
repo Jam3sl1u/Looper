@@ -53,8 +53,8 @@ export async function settle(turns = 3): Promise<void> {
 }
 
 /** Waits until something becomes true, for work that runs in the background. */
-export async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
+export async function until(condition: () => boolean, withinMs = 5000): Promise<void> {
+  const deadline = Date.now() + withinMs;
   while (!condition()) {
     if (Date.now() > deadline) throw new Error('the condition did not become true');
     await settle(1);

@@ -29,6 +29,8 @@ export function createAttemptRepository(db: Db): AttemptRepository {
      WHERE id = ? AND status IN ('PREPARED', 'RUNNING') RETURNING *`,
   );
 
+  const setTranscript = db.prepare('UPDATE stage_attempts SET transcript_sha256 = ? WHERE id = ?');
+
   const changed = (row: unknown, id: string, action: string): AttemptRecord => {
     if (row !== undefined) return decode(AttemptRecord, row, 'stage_attempts');
     if (select.get(id) === undefined) throw new StorageError('NOT_FOUND', `no attempt ${id}`);
@@ -60,6 +62,7 @@ export function createAttemptRepository(db: Db): AttemptRepository {
         id,
         'start',
       ),
+    setTranscript: (id, sha256) => void setTranscript.run(sha256, id),
     finish: (id, { status, servedModel = null, errorCode = null, errorDetail = null }, at) =>
       changed(finish.get(status, servedModel, errorCode, errorDetail, at, id), id, 'finish'),
   };

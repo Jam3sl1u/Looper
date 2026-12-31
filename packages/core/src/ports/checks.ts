@@ -3,7 +3,8 @@ import type { CheckOutcome, ValidationRunKind } from '@reviewloop/contracts';
 export interface CheckCommand {
   readonly name: string;
   readonly argv: readonly string[];
-  readonly network: boolean;
+  /** True means the public package registries. A list names other hosts instead. */
+  readonly network: boolean | readonly string[];
   /** Names of variables to pass on. */
   readonly env: readonly string[];
   readonly timeoutMs: number;
@@ -27,6 +28,21 @@ export interface CheckOutput {
     readonly truncated: boolean;
     readonly redacted: boolean;
   } | null;
+}
+
+/** The signature of a failure for which the output names the failing tests. */
+export const testSignature = (exitCode: number, tests: readonly string[]): string =>
+  `tests ${exitCode} ${JSON.stringify([...new Set(tests)].sort())}`;
+
+/** Exit code and tests of such a signature. Null for every other one. */
+export function failingTests(signature: string): { exitCode: number; tests: string[] } | null {
+  const match = /^tests (\d+) (\[".*"\])$/s.exec(signature);
+  if (!match?.[2]) return null;
+  try {
+    return { exitCode: Number(match[1]), tests: JSON.parse(match[2]) as string[] };
+  } catch {
+    return null;
+  }
 }
 
 /** The sandbox cannot start. Commands never run without it. */

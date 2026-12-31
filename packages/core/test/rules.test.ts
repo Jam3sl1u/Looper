@@ -1,9 +1,11 @@
 import type { AgentQuestion, ReviewResult } from '@reviewloop/contracts';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { plan as samplePlan, question } from '../../contracts/test/samples.js';
 import {
   assessReview,
   implementationProblems,
+  isCoarse,
   isPreExisting,
   isRepositoryPath,
   newFailures,
@@ -11,6 +13,7 @@ import {
   type ReviewContext,
   type TrackedFinding,
 } from '../src/index.js';
+import { testSignature } from '../src/index.js';
 import { checkFinding, reported, review, tracked, TREE } from './finding-samples.js';
 
 const FILE = 'src/auth/session.ts';
@@ -422,6 +425,31 @@ describe('check results', () => {
   it('ignore optional checks, and never call a passed check an old failure', () => {
     expect(newFailures([check({ required: false })], [])).toEqual([]);
     expect(isPreExisting(check({ outcome: 'PASSED' }), [check()])).toBe(false);
+  });
+  it('know a failure again when some of the tests were fixed, but not when one was added', async () => {
+    const names = fc.uniqueArray(fc.constantFrom('a', 'b "x"', 'c]', 'd\ne'), { minLength: 1 });
+    const failing = (tests: string[], exitCode = 1) =>
+      check({ exitCode, failureSignature: testSignature(exitCode, tests) });
+    await fc.assert(
+      fc.property(names, names, (before, now) => {
+        const isKnown = isPreExisting(failing(now), [failing(before)]);
+        expect(isKnown).toBe(now.every((name) => before.includes(name)));
+        // A crash is something else than a failing test.
+        expect(isPreExisting(failing(now, 139), [failing(before)])).toBe(false);
+        expect(isPreExisting(failing(now), [check()])).toBe(false);
+      }),
+    );
+  });
+  it('say whether the comparison is coarse, and name only a few tests', () => {
+    const failing = check({ failureSignature: testSignature(1, 'g f e d c b a'.split(' ')) });
+    expect([check(), failing, check({ outcome: 'PASSED' })].map(isCoarse)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(newFailures([failing], [])[0]?.summary).toBe(
+      '"test" failed with exit code 1: a; b; c; d; e; and 2 more',
+    );
   });
 });
 

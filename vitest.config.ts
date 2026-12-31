@@ -16,8 +16,11 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'tests/**/*.test.ts'],
-    // Live provider tests get their own opt-in command in Phase 3.
-    exclude: ['**/node_modules/**', 'tests/live/**'],
+    include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'tests/**/*.test.ts'],
+    exclude: ['**/node_modules/**', 'tests/contract/**'],
+    // Many tests start Git and sandboxed commands, which takes several seconds on macOS in CI.
+    testTimeout: 60_000,
+    // No test here may start a real provider program. The other two levels lift this.
+    env: { REVIEWLOOP_NO_PROVIDERS: '1' },
   },
 });

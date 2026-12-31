@@ -379,5 +379,9 @@ describe('approvals', () => {
     expect(storage.approvals.insert(approval)).toEqual(stored);
     expect(storage.approvals.get(approval.id)).toEqual(stored);
     expect(storage.approvals.listByJob(job.id)).toEqual([stored]);
+    const granted = { ...stored, status: 'GRANTED', actor: 'ada', decidedAt: 9 };
+    expect(storage.approvals.grant(approval.id, 'ada', 9)).toEqual(granted);
+    expect(codeOf(() => storage.approvals.grant(approval.id, 'bob', 10))).toBe('VERSION_CONFLICT');
+    expect(storage.approvals.get(approval.id)).toEqual(granted);
   });
 });

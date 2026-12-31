@@ -35,6 +35,7 @@ async function commitAfter(meddle: (context: RunContext, attemptId: string) => v
     checks: unused,
     providers: {},
     prompts: unused,
+    redactor: unused,
     clock: world.clock,
     ids: world.ids,
     engineId: 'e1',

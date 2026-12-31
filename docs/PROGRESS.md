@@ -1,8 +1,12 @@
 # Progress
 
-**Current phase:** 2, deterministic engine, is built and waits for review. Phase 3, real providers, is next.
+**Current phase:** 4, Git and vertical slice. Built, in review in [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5). Work stops here until the go-ahead for Phase 5.
 
-The whole loop runs, but only in tests: agents, Git and checks are **simulated**. Nothing can review a real branch yet, and no provider has been called.
+**Phase 3 is not in `main` yet.** [Pull request 4](https://github.com/Jam3sl1u/Looper/pull/4) was merged into the Phase 2 branch, after that branch had been squashed into `main` with [pull request 3](https://github.com/Jam3sl1u/Looper/pull/3). The Phase 4 branch contains it, and its pull request will bring it into `main`.
+
+**Integration with real accounts is unproven.** The real Codex and Claude programs have run, but only against a local server with a dummy key. No model has been called. Only the user can change that, with [the manual smoke test](research/PROVIDER_CAPABILITIES.md#7-manual-smoke-test-macos).
+
+`reviewloop start` reviews a real branch with real Git and real checks. Only the models were scripted in every run so far.
 
 ## Completed
 
@@ -41,6 +45,37 @@ The whole loop runs, but only in tests: agents, Git and checks are **simulated**
 | 2026-12-24 | 2.7 Mocked loop, end to end (S01–S05, S13, failures) | `97bd315` |
 | 2026-12-24 | 2.7 Crash and restart at every step of two scenarios | `a9abb88` |
 | 2026-12-24 | 2.6 Tests for two commit guards, found missing by breaking the code on purpose | `05dd6e1` |
+| 2026-12-24 | Phase 3 technical plan | `9d88c3a` |
+| 2026-12-24 | 3.1 Child environments from an allowlist, redaction | `242adad` |
+| 2026-12-24 | 3.1 Paths confined to a root | `4776fed` |
+| 2026-12-24 | 3.1 Supervised provider processes | `7a9af67` |
+| 2026-12-24 | 3.2 Sandbox with Seatbelt and bubblewrap, and an escape test | `23b6866` |
+| 2026-12-24 | 3.3 Overage only with approval, no model change within a job | `6efd336` |
+| 2026-12-24 | 3.3 Redacted transcript of every agent run | `352e673` |
+| 2026-12-24 | 3.4 Codex health check, settings and environment | `508ca18` |
+| 2026-12-24 | 3.4 Codex adapter | `3dfc13a` |
+| 2026-12-24 | 3.5 Claude tool policy | `e211f2e` |
+| 2026-12-24 | 3.5 Claude adapter | `4df8857` |
+| 2026-12-24 | 3.4, 3.5 Contract tests with the real programs | `4394d18` |
+| 2026-12-24 | 3.6 Doctor | `5d90be7` |
+| 2026-12-24 | 3.7 S08 through the whole engine, and S02 with both real adapters | `905f564` |
+| 2026-12-24 | 3.7 Live smoke test, opt-in, not run yet | `f906c35` |
+| 2026-12-24 | Fixes found by the first CI runs with the real Claude program (Linux green) | `fa9f0be` |
+| 2026-12-24 | First macOS run: temporary files of Claude fixed, all green | `9d96338` |
+| 2026-12-26 | Phase 3 merged into the Phase 4 branch, content identical to pull request 4 | `f976fa8` |
+| 2026-12-26 | Phase 4 technical plan | `9dbbdcc` |
+| 2026-12-26 | 4.1 Git with fixed settings: no hooks, filters or replace refs (7 tests) | `2dd8de1` |
+| 2026-12-26 | 4.1 Refs, preflight with 12 named problems (31 tests) | `2b0ca8e` |
+| 2026-12-26 | 4.2 Worktrees, snapshots, checkpoints, line mapping; nothing of the user changes (30 tests) | `1e3b82a` |
+| 2026-12-26 | 4.3 Failing tests from JUnit XML, TAP, Vitest and Jest; compared with the baseline | `f0b7c8e` |
+| 2026-12-26 | 4.3 Setup and check commands in the sandbox, with limits (25 tests) | `e1774be` |
+| 2026-12-26 | 4.4 Agents get the conventions of the base branch; the engine can work on one job only | `5720519` |
+| 2026-12-26 | 4.4 Instance lock, real clock and IDs, log file (8 tests) | `0aa76c2` |
+| 2026-12-26 | 4.4 The engine with its real parts; what a job needs before it starts (7 tests) | `a8a5f94` |
+| 2026-12-26 | 4.4 `reviewloop start` and `resume` (24 tests) | `625b6df` |
+| 2026-12-26 | 4.5 S01, S02, S03 and stop and resume through the command line, with real Git and real checks (5 tests) | `b1bc7d4` |
+| 2026-12-26 | 4.5 S07, S10 and S14: known and new failures, a dirty checkout that stays byte-identical, a hostile repository (7 tests) | `4355ca9` |
+| 2026-12-26 | 4.5 Tests for two second layers in Git, found missing by breaking the code on purpose | `8511644` |
 
 Phase 1 was squash-merged as `9890615`. The hashes from 1.1 on are commits of [pull request 2](https://github.com/Jam3sl1u/Looper/pull/2).
 
@@ -78,6 +113,57 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 - Refs of the user's repository are not compared after each agent run, because the user may commit meanwhile. The final gate compares the two pinned ones.
 - A change outside the plan is committed to the job's own branch before the user is asked, so that waiting cannot lose it.
 
+## Phase 3 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux | Passed at `f6c2383`: 956 tests, 1 skipped |
+| CI, Linux, Node 22 and 24, with contract and sandbox tests | Passed at `9d96338` |
+| CI, macOS, Node 22, with contract and sandbox tests | Passed at `9d96338` |
+| Contract tests: real Codex | 6 of 6, here and in CI |
+| Contract tests: real Claude, inside the sandbox | 8 of 8, only in CI. It was not started in the development container, which has a login of its own |
+| S08 | 45 failures of either provider, before and during a run. Each stops the job with its reason. None leads to another model, provider or way to pay, or to `READY_TO_MERGE` |
+| Broken on purpose | 12 bugs, among them `sandboxMode` set, an unknown tool allowed, start without release, overage ignored, whole environment passed. Each was caught |
+| Live, `pnpm test:live` | **Not run.** Its code was tried with stand-in programs |
+
+Changes to the design are listed in [the plan, section 3](plans/PHASE_3.md#3-corrections-to-the-design). Found while building:
+
+- The sandbox needs `ripgrep` on Linux, and on Ubuntu 24.04 and later also a changed AppArmor setting. See [SECURITY.md](SECURITY.md#containment-by-platform).
+- Claude Code always reports some plugins that are part of the program (path `builtin`). Those are accepted, all others stop the run.
+- On macOS, Claude Code puts temporary files in `/tmp` whatever `TMPDIR` says. The sandbox blocked that, so `CLAUDE_CODE_TMPDIR` is set too.
+- Claude needs schemas without `$schema`, and tool search turned off, or it offers a tool that we did not ask for.
+- The engine checks both logins before the first run, so a wrong one costs no quota.
+
+Open items of the research, now:
+
+| # | State |
+|---|---|
+| R4, R5, R6 | Closed. Covered by contract tests |
+| R1, R2, R7, R9 | Open. R1, R2 and R7 are answered by the live test |
+| R3, R8 | Open for the Keychain, which only the user's Mac can show |
+
+## Phase 4 results
+
+| Check | Result |
+|---|---|
+| Fresh clone, `pnpm install --frozen-lockfile && pnpm check`, Linux, Node 22 | Passed at `8511644`: 1134 tests, 1 skipped |
+| CI | Linux, Node 22 and 24: passed at `4355ca9`. macOS: first run stopped tests at 5 seconds, so the limit was raised; see the checks on the pull request |
+| `reviewloop start` on a repository with a seeded defect | Ready after one fix, on its own branch. Real Git, real checks in the sandbox, scripted agents |
+| The user's checkout | Byte-identical after a job, with a stash, a different index, changed, untracked and ignored files, and a hook. New are only our branch, objects and the worktree entry |
+| Hostile repository | Filters, a script that tries 11 ways out of the sandbox, commands proposed by the repository, instructions in `AGENTS.md`: none had an effect |
+| Built program as its own process | Tried by hand up to the login check, with providers turned off |
+| Broken on purpose | 13 bugs. 11 were caught at once. The other two (an update of the branch without its old value, use of the `.git` file) were hidden by an earlier check and now have their own tests |
+| Real accounts | **Not run** |
+
+Changes to the design are listed in [the plan, section 3](plans/PHASE_4.md#3-corrections-to-the-design). Found while building:
+
+- Git notices a changed file by its times, which it compares only by the second. Every snapshot therefore reads all files again.
+- Filter names can contain `=`, which `git -c` cannot express. Filters are turned off through the environment instead.
+- A check that failed before the review still needs the user's word before the job is ready, as the build plan demands. Until approvals exist (5.1), such a job ends in `AWAITING_APPROVAL` with its result on the branch.
+- After a crash or `SIGKILL`, `resume` can wait up to a minute for the lease of the ended engine.
+
+Not in this phase, as planned: answers, approvals and remedies on the command line, running commands that a repository proposes, applying a result, cleanup of worktrees.
+
 ## User decisions
 
 | Date | Decision |
@@ -87,11 +173,13 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 | 2026-12-23 | Stop at the end of each phase |
 | 2026-12-23 | Work on a branch and open a pull request when done |
 | 2026-12-23 | Commit a detailed plan for each phase first, then build it on a separate branch |
-| 2026-12-24 | Finish Phase 2 before Phase 3, each with its own pull request |
+| 2026-12-24 | Phase 2 was not finished or merged as believed: finish it first, then build Phase 3 in a pull request on top of it |
+| 2026-12-26 | Go-ahead for Phase 4: plan first, then build on another branch and open a pull request |
 
 ## Open
 
-- R1 to R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), all needed by Phase 3
+- On macOS, Apple's `/usr/bin/git` cannot store its cache in Codex's sandbox, so one call can take several seconds (seen in CI, with Xcode). Reviews still work, but slower. Calling the real `git` directly could help
+- R1, R2, R3, R7, R8 and R9 in [PROVIDER_CAPABILITIES.md](research/PROVIDER_CAPABILITIES.md#6-open-items), see above
 - `developers.openai.com` is blocked in the development environment, so OpenAI's pages were not read directly
 - No macOS machine in the development environment. macOS is tested only through CI
 - Files left in `artifacts/tmp` by a crash are not removed yet (Phase 6, with cleanup)
@@ -99,4 +187,6 @@ Changes to the design are listed in [the plan, section 2](plans/PHASE_2.md#2-cor
 
 ## Next
 
-Review of Phase 2, then Phase 3: Codex and Claude adapters.
+1. The user reviews and merges [pull request 5](https://github.com/Jam3sl1u/Looper/pull/5), which brings Phase 3 into `main` too.
+2. The user runs the manual smoke test, and then `reviewloop start` on a small repository.
+3. Phase 5, after the go-ahead: its technical plan first.

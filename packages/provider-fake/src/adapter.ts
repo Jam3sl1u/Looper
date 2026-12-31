@@ -52,7 +52,7 @@ export function createFakeProvider(options: FakeProviderOptions): FakeProvider {
     id: 'fake',
     calls,
     capabilities: () => capabilities,
-    checkHealth(signal) {
+    checkHealth(_configured, signal) {
       if (signal.aborted) return Promise.reject(cancelled());
       return Promise.resolve({
         provider: 'fake',

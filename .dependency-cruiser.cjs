@@ -39,6 +39,7 @@ const MAY_IMPORT = {
 
 const RESTRICTED_MODULES = {
   'better-sqlite3': 'packages/storage',
+  '@anthropic-ai/sandbox-runtime': 'packages/security',
   '@openai/codex-sdk': 'packages/provider-codex',
   '@anthropic-ai/claude-agent-sdk': 'packages/provider-claude',
 };
